@@ -58,6 +58,21 @@ Usa un subconjunto de columnas del `docs/estructura-datos-churn-prediction.md` c
 mismos nombres. Escalar = agregar columnas al generador + a `config.MVP_FEATURES`; el
 pipeline (features → train → predict) no cambia.
 
+## API en vivo
+
+```bash
+uvicorn src.api:app --reload --port 8000
+```
+
+Docs interactivos (Swagger UI): `http://localhost:8000/docs`.
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"days_since_last_activity": 60, "attainment_current": 0.1, "attainment_vs_best": 0.1, "ticket_sentiment_avg": -0.9}'
+# → {"risk_score": 0.6524, "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", "credits_pct_of_baseline_7d"]}
+```
+
 ## Limitaciones conocidas (para fase 2 / producción)
 
 1. **`consecutive_zero_days` es redundante** con `days_since_last_activity` en el MVP
