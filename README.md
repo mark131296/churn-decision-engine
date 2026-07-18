@@ -25,6 +25,12 @@ python -m pytest -q              # 16 tests
 El notebook de demo (EDA + métricas + feature importance + evaluación por segmento):
 `notebooks/churn_analysis.ipynb`.
 
+## Notebook de survival
+
+Análisis de tiempo-hasta-churn con un modelo Cox (`src/survival.py`): C-index, hazard
+ratios por feature, curvas de supervivencia individuales y mediana de días hasta churn
+para cuentas de bajo/medio/alto riesgo: `notebooks/survival_analysis.ipynb`.
+
 ## Interfaz para el equipo de agentes
 
 ```python
