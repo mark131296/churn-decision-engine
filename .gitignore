@@ -3,3 +3,6 @@ __pycache__/
 data/*.parquet
 models/*.pkl
 .ipynb_checkpoints/
+
+# SDD scratch (progress ledger)
+.superpowers/
