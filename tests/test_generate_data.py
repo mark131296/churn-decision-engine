@@ -25,3 +25,11 @@ def test_low_health_reduces_credits():
 def test_some_accounts_cancel():
     df = generate_panel(n_accounts=500, n_weeks=26, seed=42)
     assert (df["account_status"] == "CANCELLED").any()
+
+def test_low_health_accounts_have_zero_weeks():
+    df = generate_panel(n_accounts=500, n_weeks=26, seed=42)
+    low = df[df["health"] < 0.3]
+    high = df[df["health"] > 0.7]
+    # cuentas enfermas tienen muchas más semanas en cero que las sanas
+    assert (low["credits_this_week"] == 0).mean() > 0.25
+    assert (high["credits_this_week"] == 0).mean() < 0.10

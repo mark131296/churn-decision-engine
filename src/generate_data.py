@@ -40,7 +40,9 @@ def generate_panel(n_accounts=config.N_ACCOUNTS, n_weeks=config.N_WEEKS,
             h = health[w]
             snap = monday0 + timedelta(weeks=w)
             # features crudas condicionadas a la salud (con ruido)
-            credits = max(0, int(rng.normal(baseline * h, baseline * 0.15)))
+            # dormancy: cuentas enfermas dejan de usar el producto (créditos -> 0)
+            inactive = rng.random() < (1 - h) ** 2   # prob crece al caer la salud
+            credits = 0 if inactive else max(0, int(rng.normal(baseline * h, baseline * 0.15)))
             activity = credits > 0
             attainment = float(np.clip(best_att * h + rng.normal(0, 0.05), 0, 2))
             sentinel = int(np.clip(round((1 - h) * 3 + rng.normal(0, 0.4)), 0, 3))
