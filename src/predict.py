@@ -24,9 +24,11 @@ def predict(features: dict) -> dict:
     # that mismatch on both the train and predict paths.
     X = pd.DataFrame([row])
     score = float(model.predict_proba(X)[:, 1][0])
-    # top_reasons: importancia global del modelo (proxy explicable sin shap)
-    imp = np.asarray(model.feature_importances_, dtype=float)
-    order = np.argsort(-imp)[:3]
+    # top_reasons: per-row LightGBM feature contributions (pred_contrib), not
+    # global feature_importances_, so each account gets its own explanation.
+    contrib = model.predict(X, pred_contrib=True)[0]        # len = n_features + 1
+    feat_contrib = contrib[:len(feats)]                     # drop base value
+    order = np.argsort(-feat_contrib)[:3]                   # top 3 that raised risk most
     reasons = [feats[i] for i in order]
     return {"risk_score": round(score, 4), "top_reasons": reasons}
 
