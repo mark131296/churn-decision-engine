@@ -23,7 +23,6 @@ class AccountFeatures(BaseModel):
     connection_rate_delta_wow: float = 0
     plan_price_usd: float = 0
     payment_failures_90d: float = 0
-    cancel_at_period_end: bool = False
     echo_causa_codigo: int = 0
     lifecycle_phase: int = 0
 

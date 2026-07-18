@@ -5,11 +5,11 @@ from lifelines import CoxPHFitter
 from src import config, features
 
 LANDMARK_WEEK = 8
-# features para Cox: numéricas sin la colineal consecutive_zero_days,
-# + binaria cancel_at_period_end + ordinal lifecycle_phase.
-# echo_causa_codigo se excluye (es nominal, no ordinal → un HR no tendría sentido).
+# features para Cox: numéricas sin la colineal consecutive_zero_days + ordinal lifecycle_phase.
+# echo_causa_codigo se excluye (nominal, un HR no tendría sentido);
+# cancel_at_period_end se excluye a propósito (confirmatoria, no predictiva).
 SURVIVAL_FEATURES = [f for f in config.NUMERIC_FEATURES if f != "consecutive_zero_days"] + \
-    ["cancel_at_period_end", "lifecycle_phase"]
+    ["lifecycle_phase"]
 
 
 def build_survival_dataset(panel, landmark_week=LANDMARK_WEEK):
@@ -38,7 +38,6 @@ def build_survival_dataset(panel, landmark_week=LANDMARK_WEEK):
         row["event"] = int(event)
         rows.append(row)
     df = pd.DataFrame(rows)
-    df["cancel_at_period_end"] = df["cancel_at_period_end"].astype(int)
     return df
 
 

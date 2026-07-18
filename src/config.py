@@ -27,7 +27,8 @@ NUMERIC_FEATURES = [
     "payment_failures_90d",
 ]
 CATEGORICAL_FEATURES = [
-    "cancel_at_period_end",   # bool
+    # cancel_at_period_end se EXCLUYE a propósito: es una señal confirmatoria
+    # (el cliente ya avisó que no renueva), no predictiva. Ver README / limitaciones.
     "echo_causa_codigo",      # int 1-8
     "lifecycle_phase",        # 0=Onboarding,1=Ramp,2=Established
 ]
