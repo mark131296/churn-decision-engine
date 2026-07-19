@@ -43,7 +43,7 @@ def generate_panel(n_accounts=config.N_ACCOUNTS, n_weeks=config.N_WEEKS,
             # features crudas condicionadas a la salud (con ruido)
             # dormancy: cuentas enfermas dejan de usar el producto (créditos -> 0)
             inactive = rng.random() < (1 - h) ** 2   # prob crece al caer la salud
-            seasonal = 1.0 + 0.12 * math.sin(2 * math.pi * (w % 13) / 13)
+            seasonal = 1.0 + 0.05 * math.sin(2 * math.pi * (w % 13) / 13)
             credits = 0 if inactive else max(0, int(rng.normal(baseline * h * seasonal, baseline * 0.15)))
             activity = credits > 0
             attainment = float(np.clip(best_att * h + rng.normal(0, 0.05), 0, 2))
@@ -56,8 +56,9 @@ def generate_panel(n_accounts=config.N_ACCOUNTS, n_weeks=config.N_WEEKS,
             cancel_flag = bool(h < 0.35 and rng.random() < 0.5)
             days_go_live = go_live_offset + w * 7
             lifecycle = 0 if days_go_live < 30 else (1 if days_go_live < 60 else 2)
-            # MRR coherente con el tier (ruido ±10%)
-            mrr_usd = float(round(plan_price * rng.uniform(0.9, 1.1), 2))
+            # MRR coherente con el tier. Determinístico (no consume rng) para no
+            # desplazar el stream aleatorio de las señales — jitter estable por cuenta.
+            mrr_usd = float(round(plan_price * (0.9 + 0.2 * ((acc % 11) / 10.0)), 2))
             # cold-start: primeras 4 semanas de vida de la cuenta
             is_cold_start = bool(w < 4)
 
