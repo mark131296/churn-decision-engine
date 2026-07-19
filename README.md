@@ -33,6 +33,9 @@ Todo navegable online (GitHub Pages):
 
 ## Integración — API de decisión (para ChurnControl)
 
+> 📘 **Guía de integración completa para el equipo de plataforma: [`INTEGRATION.md`](INTEGRATION.md)**
+> (endpoints, esquemas de request/response, catálogo de campos, mapeo al Control Report, CORS y ops).
+
 ```bash
 pip install -r requirements.txt
 python -m src.generate_data && python -m src.features && python -m src.train
