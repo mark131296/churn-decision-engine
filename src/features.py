@@ -92,7 +92,11 @@ def build_training_wide(panel: pd.DataFrame) -> pd.DataFrame:
     df = build_features(df)
     # excluir el snapshot que ya está CANCELLED (el churn ya ocurrió ahí)
     df = df[df["account_status"] != "CANCELLED"]
+    # mrr_usd se conserva para la capa económica (NO es feature del modelo — train.py
+    # usa solo config.MVP_FEATURES; aquí viaja como metadato, igual que days_to_churn).
     keep = ["account_id", "snapshot_date"] + config.MVP_FEATURES + [config.TARGET, "days_to_churn"]
+    if "mrr_usd" in df.columns:
+        keep = keep + ["mrr_usd"]
     return df[keep].reset_index(drop=True)
 
 

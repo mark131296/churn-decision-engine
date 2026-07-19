@@ -5,7 +5,7 @@
     "brier_calibrated": 0.034976885072991286,
     "baseline_dsa_p50": 0.32,
     "baseline_best_feature_p50": 0.72,
-    "mrr_saved_at_50": 2855.6499999999996
+    "mrr_saved_at_50": 13701.456999999999
   },
   "reliability": {
     "bin_mid": [
@@ -76,44 +76,44 @@
   },
   "top_mrr": [
     {
-      "account_id": 300,
-      "expected_mrr_saved": 56.93
-    },
-    {
-      "account_id": 430,
-      "expected_mrr_saved": 56.93
-    },
-    {
-      "account_id": 456,
-      "expected_mrr_saved": 55.9
-    },
-    {
-      "account_id": 10,
-      "expected_mrr_saved": 55.9
-    },
-    {
-      "account_id": 538,
-      "expected_mrr_saved": 54.34
-    },
-    {
-      "account_id": 941,
-      "expected_mrr_saved": 54.16
-    },
-    {
       "account_id": 678,
-      "expected_mrr_saved": 54.16
+      "expected_mrr_saved": 565.85
     },
     {
-      "account_id": 997,
-      "expected_mrr_saved": 53.55
+      "account_id": 603,
+      "expected_mrr_saved": 560.53
     },
     {
-      "account_id": 678,
-      "expected_mrr_saved": 52.84
+      "account_id": 681,
+      "expected_mrr_saved": 559.52
     },
     {
-      "account_id": 78,
-      "expected_mrr_saved": 52.65
+      "account_id": 194,
+      "expected_mrr_saved": 501.96
+    },
+    {
+      "account_id": 995,
+      "expected_mrr_saved": 488.85
+    },
+    {
+      "account_id": 945,
+      "expected_mrr_saved": 466.26
+    },
+    {
+      "account_id": 366,
+      "expected_mrr_saved": 457.2
+    },
+    {
+      "account_id": 986,
+      "expected_mrr_saved": 456.41
+    },
+    {
+      "account_id": 409,
+      "expected_mrr_saved": 453.7
+    },
+    {
+      "account_id": 495,
+      "expected_mrr_saved": 422.44
     }
   ],
   "base_rate": 0.05164815794112462,

@@ -22,8 +22,9 @@ def build_dashboard_json():
     pk_model = [metrics.precision_at_k(yte, p, k) for k in ks]
     pk_rule = [metrics.precision_at_k(yte, te["days_since_last_activity"].values.astype(float), k) for k in ks]
 
-    # top-10 por expected MRR saved
-    top = economics.prioritize(te[["account_id"]].assign(mrr=mrr), p_cal, mrr, k=10)
+    # top-10 por expected MRR saved (cuentas únicas: una fila por account_id, la de mayor EV)
+    top = economics.prioritize(te[["account_id"]].assign(mrr=mrr), p_cal, mrr, k=len(te))
+    top = top.drop_duplicates("account_id", keep="first").head(10)
 
     out = {
         "synthetic": evaluate.full_report(wide),
