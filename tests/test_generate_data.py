@@ -33,3 +33,19 @@ def test_low_health_accounts_have_zero_weeks():
     # cuentas enfermas tienen muchas más semanas en cero que las sanas
     assert (low["credits_this_week"] == 0).mean() > 0.25
     assert (high["credits_this_week"] == 0).mean() < 0.10
+
+def test_mrr_present_and_tiered():
+    df = generate_panel(n_accounts=300, n_weeks=26, seed=42)
+    assert "mrr_usd" in df.columns
+    assert (df["mrr_usd"] > 0).all()
+    # MRR correlaciona con el precio de plan (tiers más caros pagan más)
+    hi = df[df["plan_price_usd"] >= 999]["mrr_usd"].mean()
+    lo = df[df["plan_price_usd"] <= 199]["mrr_usd"].mean()
+    assert hi > lo * 2
+
+def test_cold_start_flag():
+    df = generate_panel(n_accounts=300, n_weeks=26, seed=42)
+    assert "is_cold_start" in df.columns
+    # cada cuenta tiene algunas semanas de cold-start al inicio
+    first = df.sort_values(["account_id","snapshot_date"]).groupby("account_id").head(1)
+    assert first["is_cold_start"].mean() > 0.8
