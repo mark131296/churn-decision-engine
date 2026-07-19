@@ -1,6 +1,7 @@
+from typing import List
 from fastapi import FastAPI
 from pydantic import BaseModel
-from src.predict import predict, decide
+from src.predict import predict, decide, score_accounts
 
 app = FastAPI(title="Churn Prediction API", version="1.0",
               description="Scores an account's 30-day churn risk for the agents team.")
@@ -46,3 +47,12 @@ def predict_endpoint(features: AccountFeatures):
 @app.post("/decide")
 def decide_endpoint(features: AccountFeatures):
     return decide(features.model_dump())
+
+
+class PortfolioRequest(BaseModel):
+    accounts: List[dict]
+
+
+@app.post("/portfolio")
+def portfolio_endpoint(req: PortfolioRequest):
+    return score_accounts(req.accounts)

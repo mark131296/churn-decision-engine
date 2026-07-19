@@ -35,3 +35,15 @@ def test_decide_endpoint():
     assert r.status_code == 200
     b = r.json()
     assert set(["risk_score","p_hat_calibrated","cause_action","expected_mrr_saved"]).issubset(b.keys())
+
+
+def test_portfolio_endpoint():
+    accts = [
+        {"account_id":1,"days_since_last_activity":60,"attainment_vs_best":0.1,"ticket_sentiment_avg":-0.9,"mrr_usd":999.0,"echo_causa_codigo":1},
+        {"account_id":2,"attainment_current":1.1,"attainment_vs_best":1.0,"ticket_sentiment_avg":0.8,"mrr_usd":49.0,"echo_causa_codigo":4},
+    ]
+    r = client.post("/portfolio", json={"accounts": accts})
+    assert r.status_code == 200
+    b = r.json()
+    assert b["n"] == 2
+    assert "mrr_at_risk" in b and "churn_forecast" in b and "accounts_by_tier" in b

@@ -68,6 +68,23 @@ def decide(features: dict) -> dict:
     }
 
 
+def score_accounts(accounts):
+    import pandas as pd
+    from src import config, portfolio
+    model, cal = _calibrated()
+    rows = []
+    for i, a in enumerate(accounts):
+        X = pd.DataFrame([{f: a.get(f, 0) for f in config.MVP_FEATURES}])
+        p_cal = float(cal.predict_proba(X)[:, 1][0])
+        rows.append({
+            "account_id": a.get("account_id", i),
+            "p_cal": p_cal,
+            "mrr": float(a.get("mrr_usd", 199.0)),
+            "echo_causa_codigo": int(a.get("echo_causa_codigo", 0) or 0),
+        })
+    return portfolio.score_portfolio(pd.DataFrame(rows))
+
+
 if __name__ == "__main__":
     demo = {"days_since_last_activity": 45, "credits_pct_of_baseline_7d": 0.05,
             "attainment_current": 0.2, "plan_price_usd": 199.0,
