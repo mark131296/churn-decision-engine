@@ -1,0 +1,666 @@
+<title>Churn Prediction — La pieza de análisis y predicción</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --surface-2: #eef2f6;
+    --text: #131b24;
+    --text-2: #4f606f;
+    --muted: #7c8b98;
+    --line: #dbe2e9;
+    --accent: #2a78d6;
+    --accent-deep: #0d366b;
+    --risk: #d03b3b;
+    --good: #0ca30c;
+    --code-bg: #f0f3f6;
+    /* chart surface (matches dataviz reference light surface) */
+    --viz-surface: #fcfcfb;
+    --viz-grid: #e3e8ed;
+    /* sequential blue ramp (ordinal-safe on light) */
+    --seq-1: #86b6ef; --seq-2: #3987e5; --seq-3: #256abf; --seq-4: #0d366b;
+    /* survival risk tiers — salience rises with risk (darkest = highest) */
+    --risk-bajo: #9ec5f4; --risk-medio: #2a78d6; --risk-alto: #0d366b;
+    --shadow: 0 1px 2px rgba(19,27,36,.04), 0 6px 20px rgba(19,27,36,.06);
+    --radius: 14px;
+    --maxw: 1140px;
+    --measure: 68ch;
+    --font-display: "Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --font-body: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --font-mono: "Cascadia Code",Consolas,"SF Mono",ui-monospace,Menlo,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #0e141a;
+      --surface: #161d25;
+      --surface-2: #1c2530;
+      --text: #eef2f6;
+      --text-2: #a2b2c1;
+      --muted: #6f8291;
+      --line: #26313c;
+      --accent: #4f9bef;
+      --accent-deep: #9ec5f4;
+      --risk: #e66767;
+      --good: #3fb93f;
+      --code-bg: #10171e;
+      --viz-surface: #1a1a19;
+      --viz-grid: #2a333d;
+      --seq-1: #184f95; --seq-2: #3987e5; --seq-3: #6da7ec; --seq-4: #b7d3f6;
+      --risk-bajo: #184f95; --risk-medio: #3987e5; --risk-alto: #9ec5f4;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 26px rgba(0,0,0,.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e141a;
+    --surface: #161d25;
+    --surface-2: #1c2530;
+    --text: #eef2f6;
+    --text-2: #a2b2c1;
+    --muted: #6f8291;
+    --line: #26313c;
+    --accent: #4f9bef;
+    --accent-deep: #9ec5f4;
+    --risk: #e66767;
+    --good: #3fb93f;
+    --code-bg: #10171e;
+    --viz-surface: #1a1a19;
+    --viz-grid: #2a333d;
+    --seq-1: #184f95; --seq-2: #3987e5; --seq-3: #6da7ec; --seq-4: #b7d3f6;
+    --risk-bajo: #184f95; --risk-medio: #3987e5; --risk-alto: #9ec5f4;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 26px rgba(0,0,0,.4);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 1.06rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,h3,h4,.eyebrow,.kpi-num,.chip,nav,th,.label,figcaption { font-family: var(--font-display); }
+  h2,h3,h4 { line-height: 1.2; text-wrap: balance; letter-spacing: -.01em; }
+  p { margin: 0 0 1rem; }
+  a { color: var(--accent); }
+  code, .mono { font-family: var(--font-mono); font-size: .9em; }
+  :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---- shell ---- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    padding: .7rem clamp(1rem,4vw,2rem);
+    display: flex; align-items: center; gap: .6rem; justify-content: space-between;
+  }
+  .topbar .brand { display: flex; align-items: center; gap: .55rem; font-family: var(--font-display); font-weight: 700; letter-spacing: -.01em; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .topbar .role { font-size: .82rem; color: var(--text-2); font-family: var(--font-display); }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 clamp(1rem,4vw,2rem); }
+  .layout { display: grid; grid-template-columns: 232px 1fr; gap: clamp(1.5rem,4vw,3.5rem); align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .sidenav { display: none; } }
+
+  .sidenav { position: sticky; top: 68px; align-self: start; font-family: var(--font-display); font-size: .86rem; padding-top: 2.5rem; }
+  .sidenav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .1rem; }
+  .sidenav a { display: flex; gap: .6rem; padding: .4rem .55rem; border-radius: 8px; color: var(--text-2); text-decoration: none; border-left: 2px solid transparent; }
+  .sidenav a:hover { background: var(--surface-2); color: var(--text); }
+  .sidenav a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sidenav .mini-kpis { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: .9rem; }
+  .sidenav .mk { }
+  .sidenav .mk b { font-size: 1.5rem; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .sidenav .mk span { display: block; font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ---- hero ---- */
+  .hero { padding: clamp(2.5rem,6vw,4.5rem) 0 1rem; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .16em; font-size: .74rem; color: var(--accent); font-weight: 700; }
+  .hero h1 { font-size: clamp(2.1rem,5.5vw,3.5rem); font-weight: 800; margin: .5rem 0 .4rem; letter-spacing: -.025em; }
+  .hero .lede { font-size: clamp(1.1rem,2.2vw,1.35rem); color: var(--text-2); max-width: 40ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.4rem 0 2rem; }
+  .chip { font-size: .78rem; font-weight: 600; padding: .3rem .7rem; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 1rem; margin: 1.5rem 0 .5rem; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem 1.4rem; box-shadow: var(--shadow);
+    position: relative; overflow: hidden;
+  }
+  .kpi::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background: var(--accent); }
+  .kpi.good::before { background: var(--good); }
+  .kpi.warn::before { background: var(--risk); }
+  .kpi .kpi-num { font-size: 2.6rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .kpi .kpi-lbl { font-family: var(--font-display); font-weight: 700; margin-top: .35rem; }
+  .kpi .kpi-sub { font-size: .86rem; color: var(--text-2); margin-top: .2rem; }
+
+  /* ---- sections ---- */
+  section { padding: 2.6rem 0; border-top: 1px solid var(--line); }
+  section > .measure, section > p, section > h2, section > h3, section > .callout, section > ul, section > ol.prose { max-width: var(--measure); }
+  .sec-head { display: flex; align-items: baseline; gap: .8rem; margin-bottom: .3rem; }
+  .sec-head .num { font-family: var(--font-display); font-weight: 800; font-size: .95rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+  section h2 { font-size: clamp(1.5rem,3.2vw,2rem); font-weight: 800; margin: 0 0 .8rem; }
+  section h3 { font-size: 1.2rem; font-weight: 700; margin: 1.8rem 0 .5rem; }
+  .measure { max-width: var(--measure); }
+  strong, b { color: var(--text); font-weight: 700; }
+  .body-em { color: var(--accent-deep); font-weight: 700; }
+
+  ul.prose, ol.prose { max-width: var(--measure); padding-left: 1.2rem; }
+  ul.prose li, ol.prose li { margin: .4rem 0; }
+
+  /* ---- callout ---- */
+  .callout { background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.3rem 0; font-size: .98rem; }
+  .callout.key { border-left-color: var(--risk); }
+  .callout .k { font-family: var(--font-display); font-weight: 700; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: block; margin-bottom: .3rem; }
+
+  /* ---- concept cards ---- */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 1rem; margin: 1.4rem 0; max-width: 100%; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.25rem; box-shadow: var(--shadow); }
+  .card .term { font-family: var(--font-display); font-weight: 800; font-size: 1.08rem; display: flex; align-items: center; gap: .5rem; }
+  .card .term .ic { width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb,var(--accent) 15%,transparent); color: var(--accent); display: grid; place-items: center; font-size: .9rem; flex: none; }
+  .card .analogy { font-family: var(--font-mono); font-size: .78rem; color: var(--text-2); background: var(--code-bg); border-radius: 8px; padding: .5rem .6rem; margin: .6rem 0 .7rem; }
+  .card p { font-size: .95rem; margin: 0 0 .6rem; }
+  .card .apply { font-size: .88rem; color: var(--text-2); border-top: 1px dashed var(--line); padding-top: .6rem; }
+  .card .apply b { color: var(--accent-deep); }
+
+  /* ---- pipeline ---- */
+  .pipe { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; margin: 1.5rem 0; }
+  .pipe .stage { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .85rem .9rem; box-shadow: var(--shadow); position: relative; }
+  .pipe .stage .st-n { font-family: var(--font-mono); font-size: .72rem; color: var(--muted); }
+  .pipe .stage .st-t { font-family: var(--font-display); font-weight: 700; margin: .1rem 0 .25rem; font-size: .98rem; }
+  .pipe .stage .st-d { font-size: .82rem; color: var(--text-2); line-height: 1.45; }
+  .pipe .stage .st-f { font-family: var(--font-mono); font-size: .72rem; color: var(--accent); margin-top: .4rem; word-break: break-all; }
+  .pipe .arrow { align-self: center; color: var(--muted); font-size: 1.1rem; flex: none; }
+  @media (max-width: 720px){ .pipe .arrow { transform: rotate(90deg); } }
+
+  /* ---- figures / charts ---- */
+  figure { margin: 1.6rem 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem 1.3rem 1rem; box-shadow: var(--shadow); }
+  figure .fig-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .3rem; flex-wrap: wrap; }
+  figure h4 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+  figcaption { font-size: .84rem; color: var(--text-2); margin-top: .7rem; line-height: 1.5; }
+  .chart-scroll { overflow-x: auto; }
+  svg { max-width: 100%; height: auto; display: block; }
+  .viz-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-family: var(--font-display); font-size: .82rem; margin-top: .3rem; }
+  .viz-legend .lg { display: inline-flex; align-items: center; gap: .4rem; color: var(--text-2); }
+  .viz-legend .sw { width: 22px; height: 0; border-top-width: 3px; border-top-style: solid; }
+
+  text { font-family: var(--font-display); }
+
+  /* ---- data table ---- */
+  .tbl-wrap { overflow-x: auto; margin: 1rem 0; }
+  table.data { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  table.data th, table.data td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); }
+  table.data th { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+  table.data tr:last-child td { border-bottom: none; }
+
+  /* code block */
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; overflow-x: auto; font-family: var(--font-mono); font-size: .82rem; line-height: 1.55; }
+  pre .cm { color: var(--muted); }
+  pre .kw { color: var(--accent); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 100%; }
+  @media (max-width: 720px){ .two-col { grid-template-columns: 1fr; } }
+
+  .value-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 1rem; margin: 1.3rem 0; max-width: 100%; }
+  .value { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.15rem 1.2rem; box-shadow: var(--shadow); }
+  .value .vt { font-family: var(--font-display); font-weight: 800; font-size: 1rem; margin-bottom: .3rem; }
+  .value p { font-size: .92rem; margin: 0; color: var(--text-2); }
+
+  footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--muted); font-size: .85rem; font-family: var(--font-display); }
+  .tag { display: inline-block; font-family: var(--font-mono); font-size: .72rem; padding: .12rem .45rem; border-radius: 6px; background: var(--code-bg); color: var(--text-2); border: 1px solid var(--line); }
+</style>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span> Predicción de Churn · OpenAI Build Week</div>
+  <div class="role">Rol: análisis &amp; predicción</div>
+</div>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="sidenav" aria-label="Secciones">
+    <ol>
+      <li><a href="#s1"><span class="n">01</span> El problema y mi pieza</a></li>
+      <li><a href="#s2"><span class="n">02</span> Cómo pienso el problema</a></li>
+      <li><a href="#s3"><span class="n">03</span> Fabricar datos con señal</a></li>
+      <li><a href="#s4"><span class="n">04</span> El glosario clave</a></li>
+      <li><a href="#s5"><span class="n">05</span> La arquitectura</a></li>
+      <li><a href="#s6"><span class="n">06</span> Resultados y su lectura</a></li>
+      <li><a href="#s7"><span class="n">07</span> ¿Cuándo cancela? (survival)</a></li>
+      <li><a href="#s8"><span class="n">08</span> Cómo lo usan los agentes</a></li>
+      <li><a href="#s9"><span class="n">09</span> Mi aporte y el valor</a></li>
+    </ol>
+    <div class="mini-kpis">
+      <div class="mk"><b>0.82</b><span>Precision@50</span></div>
+      <div class="mk"><b>0.64</b><span>C-index (survival)</span></div>
+      <div class="mk"><b>22/22</b><span>tests en verde</span></div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">OpenAI Build Week · La pieza de datos</div>
+      <h1>Un modelo que anticipa qué cuentas van a cancelar — y cuándo.</h1>
+      <p class="lede">Mi trabajo en el proyecto: convertir señales de comportamiento en una <b>decisión con valor económico</b> (riesgo calibrado + timing + causa + acción + MRR) que los agentes usan para actuar antes de perder al cliente.</p>
+      <div class="chips">
+        <span class="chip">Python · LightGBM · lifelines · FastAPI</span>
+        <span class="chip">Calibrado + priorización por MRR</span>
+        <span class="chip">Sin data leakage (verificado)</span>
+        <span class="chip">Validado en datos reales (Telco)</span>
+      </div>
+
+      <div class="callout" style="margin:0 0 1rem;max-width:100%"><span class="k">Nota honesta</span> Las métricas son sobre <b>datos sintéticos</b>: miden la capacidad del modelo de recuperar la señal inyectada, no churn real de clientes. El valor está en el pipeline y el método, listos para datos reales.</div>
+      <div class="kpi-row">
+        <div class="kpi good">
+          <div class="kpi-num">0.82</div>
+          <div class="kpi-lbl">Precision@50</div>
+          <div class="kpi-sub">De las 50 cuentas de mayor riesgo, ~41 cancelan — con señales <b>solo conductuales</b> (~16× el azar, base ~5%).</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num">0.64</div>
+          <div class="kpi-lbl">C-index (tiempo a churn)</div>
+          <div class="kpi-sub">Mejor que el azar (0.50). En survival 0.64 es un punto de partida honesto, no un titular — se afina en fase 2.</div>
+        </div>
+        <div class="kpi warn">
+          <div class="kpi-num">64%</div>
+          <div class="kpi-lbl">Churn en la zona roja</div>
+          <div class="kpi-sub">Las cuentas con 22+ días sin actividad cancelan al 64%, vs 4.4% de las activas.</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 01 -->
+    <section id="s1">
+      <div class="sec-head"><span class="num">01</span><h2>El problema y dónde encaja mi pieza</h2></div>
+      <p><b>Churn</b> = clientes que cancelan. En una startup SaaS es la métrica que decide si el negocio crece o se desangra: conseguir un cliente cuesta caro, así que perderlo silenciosamente es lo peor que puede pasar. El equipo está construyendo <b>ChurnControl</b>, una <b>plataforma de agentes</b> (USAGE ALERT detecta, PREVENTION actúa antes del churn intent, RETENTION rescata, WINBACK reengancha) que actúan para retener cuentas.</p>
+      <p>Pero un agente no puede actuar sobre todas las cuentas a la vez — necesita saber <span class="body-em">a quién atender primero y con cuánta urgencia</span>. Esa es exactamente mi pieza:</p>
+      <div class="callout">
+        <span class="k">Mi responsabilidad</span>
+        El <b>cerebro predictivo</b>: dado el estado de una cuenta, devolver un <b>riesgo de cancelación (0–1)</b>, las <b>razones</b> de ese riesgo, y una <b>estimación de cuántos días</b> quedan. Los agentes consumen eso para priorizar y personalizar su intervención.
+      </div>
+      <p>El resto del equipo construye la plataforma que <em>actúa</em>; yo construyo el modelo que le dice <em>dónde mirar</em>.</p>
+    </section>
+
+    <!-- 02 -->
+    <section id="s2">
+      <div class="sec-head"><span class="num">02</span><h2>Cómo pienso el problema (para un dev)</h2></div>
+      <p>Vengo de desarrollo, así que la traducción mental que me sirvió fue esta: un modelo de machine learning es <b>una función que aprende de ejemplos</b>, en vez de una que tú programas con reglas <code>if/else</code>.</p>
+      <pre><span class="cm"># En vez de escribir las reglas a mano...</span>
+<span class="kw">def</span> va_a_cancelar(cuenta):
+    <span class="kw">if</span> cuenta.dias_sin_uso &gt; 30 <span class="kw">and</span> cuenta.tickets_negativos: <span class="kw">return</span> True
+    <span class="cm"># ...¿y los otros 50 patrones? imposible mantenerlo</span>
+
+<span class="cm"># ...el modelo APRENDE la función a partir de miles de ejemplos:</span>
+modelo.fit(X, y)          <span class="cm"># X = señales de la cuenta,  y = ¿canceló?</span>
+riesgo = modelo.predict(X_nueva)   <span class="cm"># → 0.87</span></pre>
+      <p>Todo el proyecto se reduce a tres fases. El documento de diseño con 100+ columnas y 7 tablas es simplemente la definición ambiciosa de esa <code>X</code>; yo trabajé un subconjunto de alto valor.</p>
+      <ol class="prose">
+        <li><b>Fabricar los ejemplos</b> <code>(X, y)</code> — de dónde salen las señales y la respuesta.</li>
+        <li><b>Entrenar la función</b> — que aprenda a separar quién cancela de quién no.</li>
+        <li><b>Medir qué tan buena es</b> — con métricas honestas, no engañosas.</li>
+      </ol>
+    </section>
+
+    <!-- 03 -->
+    <section id="s3">
+      <div class="sec-head"><span class="num">03</span><h2>Fabricar datos con señal (el corazón)</h2></div>
+      <p>No teníamos acceso a datos reales de producción. Así que mi primer entregable de verdad no fue el modelo, sino un <b>generador de datos sintéticos</b>. Y aquí está la regla que lo hace o lo rompe:</p>
+      <div class="callout key">
+        <span class="k">La regla de oro</span>
+        Los datos sintéticos deben tener <b>señal real</b>. Si tiras números al azar, el modelo no aprende nada (o aprende ruido). El churn tiene que ser <em>predecible a partir de las features</em>, igual que en la vida real.
+      </div>
+      <p>Lo resolví con una <b>"salud latente" oculta</b>: cada cuenta tiene un valor de salud (0–1) que evoluciona semana a semana. Algunas entran en declive. Y <span class="body-em">todas las señales se generan condicionadas a esa salud</span>: salud baja → menos créditos consumidos, más días sin actividad, attainment cayendo, tickets negativos, alertas. Cuando la salud cae de forma sostenida, la cuenta cancela — y ahí nace la etiqueta.</p>
+      <p>Un detalle que costó y que importa: agregué <b>"dormancy"</b> — cuando la salud cae, el consumo colapsa a cero con probabilidad creciente. Sin eso, el "predictor #1" del negocio (los días sin actividad) quedaba plano y muerto. Con dormancy, revive y la señal se ve nítida (ver §06).</p>
+      <div class="tbl-wrap">
+        <table class="data">
+          <caption style="text-align:left;color:var(--muted);font-size:.8rem;padding:.3rem 0">El dataset sintético — un panel de una fila por cuenta por semana</caption>
+          <thead><tr><th>Propiedad</th><th class="num">Valor</th><th>Qué significa</th></tr></thead>
+          <tbody>
+            <tr><td>Cuentas</td><td class="num">1 000</td><td>clientes simulados</td></tr>
+            <tr><td>Semanas por cuenta</td><td class="num">26</td><td>~6 meses de historia (datos de panel)</td></tr>
+            <tr><td>Filas totales</td><td class="num">~22 700</td><td>cuenta × semana</td></tr>
+            <tr><td>Tasa de churn</td><td class="num">~6%</td><td>realista: el churn es un evento raro</td></tr>
+            <tr><td>Features del modelo</td><td class="num">18</td><td>las "estrella" del documento de diseño</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section id="s4">
+      <div class="sec-head"><span class="num">04</span><h2>El glosario que necesitas para explicarlo</h2></div>
+      <p>Estos son los conceptos que suenan a jerga pero son simples una vez traducidos. Son también los que más suman puntos al explicarlos bien en el demo.</p>
+      <div class="cards">
+
+        <div class="card">
+          <div class="term"><span class="ic">◧</span> Features vs. label</div>
+          <div class="analogy">X = entradas · y = respuesta</div>
+          <p>Las <b>features</b> (X) son las señales de entrada: días sin actividad, attainment, sentimiento de tickets… El <b>label</b> (y) es la respuesta que queremos predecir: <code>churn_next_30d</code> (¿cancela en 30 días?).</p>
+          <div class="apply">En tu proyecto: <b>17 features conductuales → 1 label binario.</b></div>
+        </div>
+
+        <div class="card">
+          <div class="term"><span class="ic">⚠</span> Data leakage</div>
+          <div class="analogy">entrenar con la respuesta filtrada</div>
+          <p>Cuando una feature contiene información del futuro o de la propia respuesta. El modelo "hace trampa": brilla en pruebas y fracasa en producción. Es <b>el error nº1</b> en proyectos de datos.</p>
+          <div class="apply">Cómo lo evité: excluí columnas como <span class="mono">churn_date</span> o <span class="mono">is_tbc</span>, y la etiqueta se calcula mirando <b>solo hacia adelante</b> (30 días).</div>
+        </div>
+
+        <div class="card">
+          <div class="term"><span class="ic">⑃</span> Split por cuenta</div>
+          <div class="analogy">GroupShuffleSplit(groups=account_id)</div>
+          <p>Al partir en entrenamiento/prueba, ninguna cuenta puede estar en ambos lados. Si semanas de la misma cuenta se reparten, el modelo memoriza al cliente y las métricas mienten.</p>
+          <div class="apply">Verificado en código y por revisión: <b>cero cuentas compartidas</b> entre train y test.</div>
+        </div>
+
+        <div class="card">
+          <div class="term"><span class="ic">◔</span> Precision@K</div>
+          <div class="analogy">aciertos en el top-K de riesgo</div>
+          <p>La métrica <b>de negocio</b>: de las K cuentas que el modelo marca como más riesgosas, ¿cuántas cancelan de verdad? Es lo que le importa a PREVENTION/RETENTION, que solo pueden atender unas pocas.</p>
+          <div class="apply">Resultado: <b>Precision@50 = 0.82.</b> El agente llama a 50 y ~41 iban a irse.</div>
+        </div>
+
+        <div class="card">
+          <div class="term"><span class="ic">▨</span> PR-AUC (no "accuracy")</div>
+          <div class="analogy">accuracy miente con clases raras</div>
+          <p>Con 6% de churn, un modelo que dice "nadie cancela" acierta el 94% — y es inútil. Por eso uso <b>PR-AUC</b> (precision-recall), que sí penaliza no detectar a los que cancelan.</p>
+          <div class="apply">PR-AUC ≈ <b>0.47</b> — muy por encima del ~0.06 que daría el azar.</div>
+        </div>
+
+        <div class="card">
+          <div class="term"><span class="ic">⧗</span> Censoring (survival)</div>
+          <div class="analogy">"sobrevivió al menos X días"</div>
+          <p>Una cuenta que aún no ha cancelado no tiene un "tiempo hasta churn" conocido — solo sabemos que aguantó hasta hoy. Tirarla sesga todo. El análisis de supervivencia la usa correctamente como dato <b>censurado</b>.</p>
+          <div class="apply">De 952 cuentas al corte: <b>310 eventos + 642 censuradas</b>, todas aprovechadas.</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section id="s5">
+      <div class="sec-head"><span class="num">05</span><h2>La arquitectura de la solución</h2></div>
+      <p>Un pipeline de piezas pequeñas, cada una con una responsabilidad y su prueba. Diseñado para <b>escalar</b>: pasar del MVP al diseño completo es <em>agregar columnas</em>, no reescribir.</p>
+      <div class="pipe">
+        <div class="stage"><div class="st-n">paso 1</div><div class="st-t">Generar datos</div><div class="st-d">Panel sintético con salud latente + dormancy.</div><div class="st-f">generate_data.py</div></div>
+        <div class="arrow">→</div>
+        <div class="stage"><div class="st-n">paso 2</div><div class="st-t">Features + label</div><div class="st-d">18 señales derivadas, etiqueta anti-leakage.</div><div class="st-f">features.py</div></div>
+        <div class="arrow">→</div>
+        <div class="stage"><div class="st-n">paso 3</div><div class="st-t">Entrenar</div><div class="st-d">LightGBM, split por cuenta, ajuste de desbalance.</div><div class="st-f">train.py</div></div>
+        <div class="arrow">→</div>
+        <div class="stage"><div class="st-n">paso 4</div><div class="st-t">Servir</div><div class="st-d">predict() + API FastAPI para los agentes.</div><div class="st-f">predict.py · api.py</div></div>
+        <div class="arrow">→</div>
+        <div class="stage"><div class="st-n">paso 5</div><div class="st-t">Supervivencia</div><div class="st-d">Cox: ¿cuántos días hasta cancelar?</div><div class="st-f">survival.py</div></div>
+      </div>
+      <p class="measure">Dos modelos complementarios corren sobre el mismo dataset: uno responde <b>"¿quién?"</b> (clasificación binaria) y otro <b>"¿cuándo?"</b> (supervivencia). Todo cubierto por <b>22 pruebas automatizadas</b> y una revisión de código final que confirmó ausencia de leakage.</p>
+    </section>
+
+    <!-- 06 -->
+    <section id="s6">
+      <div class="sec-head"><span class="num">06</span><h2>Resultados y cómo se leen</h2></div>
+      <p>Dos gráficos cuentan casi toda la historia del modelo binario.</p>
+
+      <figure>
+        <div class="fig-head">
+          <h4>La señal es real: churn según días sin actividad</h4>
+          <span class="tag">datos del dataset</span>
+        </div>
+        <div class="chart-scroll">
+          <svg viewBox="0 0 620 300" role="img" aria-label="Gráfico de barras: la tasa de churn sube de 4.4% a 64% al aumentar los días sin actividad">
+            <!-- gridlines -->
+            <g stroke="var(--viz-grid)" stroke-width="1">
+              <line x1="70" y1="40" x2="600" y2="40"/>
+              <line x1="70" y1="100" x2="600" y2="100"/>
+              <line x1="70" y1="160" x2="600" y2="160"/>
+              <line x1="70" y1="220" x2="600" y2="220"/>
+            </g>
+            <!-- y labels -->
+            <g fill="var(--muted)" font-size="12" text-anchor="end">
+              <text x="60" y="224">0%</text>
+              <text x="60" y="164">25%</text>
+              <text x="60" y="104">50%</text>
+              <text x="60" y="44">75%</text>
+            </g>
+            <!-- baseline -->
+            <line x1="70" y1="220" x2="600" y2="220" stroke="var(--text-2)" stroke-width="1.5"/>
+            <!-- bars: baseline y=220, scale 25%->60px so 1% = 2.4px -->
+            <g>
+              <rect x="105" y="209.4" width="90" height="10.6" rx="4" fill="var(--seq-1)"><title>0 días (activa): 4.4% churn</title></rect>
+              <rect x="240" y="183.7" width="90" height="36.3" rx="4" fill="var(--seq-2)"><title>1–7 días: 15.1% churn</title></rect>
+              <rect x="375" y="132.5" width="90" height="87.5" rx="4" fill="var(--seq-3)"><title>8–21 días: 36.4% churn</title></rect>
+              <rect x="510" y="66.4" width="90" height="153.6" rx="4" fill="var(--risk)"><title>22+ días: 63.6% churn — zona crítica</title></rect>
+            </g>
+            <!-- value labels -->
+            <g fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle" font-family="var(--font-display)">
+              <text x="150" y="201">4.4%</text>
+              <text x="285" y="175">15%</text>
+              <text x="420" y="124">36%</text>
+              <text x="555" y="58">64%</text>
+            </g>
+            <!-- x labels -->
+            <g fill="var(--text-2)" font-size="12" text-anchor="middle">
+              <text x="150" y="240">0 días</text>
+              <text x="285" y="240">1–7 días</text>
+              <text x="420" y="240">8–21 días</text>
+              <text x="555" y="240">22+ días</text>
+              <text x="335" y="272" fill="var(--muted)">← días desde la última actividad →</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption>Cada barra es un grupo de cuentas. La tasa de cancelación sube de 4.4% (activas) a 64% (22+ días sin uso). <b>Valida que hay señal</b> — pero cuidado: la señal existe, no significa que la <em>regla</em> baste.</figcaption>
+      </figure>
+
+      <div class="callout" style="max-width:100%"><span class="k">¿Cuánto aporta el modelo? (baseline)</span>
+        Ordenar las cuentas por "días sin actividad" como <b>regla simple</b> solo acierta <b>Precision@50 = 0.32</b>. La mejor regla de una sola feature (attainment) llega a <b>0.72</b>. El modelo, combinando las 17 señales, llega a <b>0.82</b>. Ese salto (0.32 → 0.82) es el <b>lift real</b> que aporta el ML sobre lo trivial — y es la comparación que un jurado exigente pide ver.</div>
+
+      <figure>
+        <div class="fig-head">
+          <h4>Qué mira el modelo binario (importancia de features)</h4>
+          <span class="tag">LightGBM</span>
+        </div>
+        <div class="chart-scroll">
+          <svg viewBox="0 0 620 260" role="img" aria-label="Barras horizontales de importancia de features; attainment_vs_best y attainment_current lideran">
+            <g font-size="12.5" fill="var(--text-2)" text-anchor="end" font-family="var(--font-mono)">
+              <text x="188" y="34">attainment_vs_best</text>
+              <text x="188" y="70">attainment_current</text>
+              <text x="188" y="106">ticket_sentiment_avg</text>
+              <text x="188" y="142">credits_trend_slope</text>
+              <text x="188" y="178">connection_rate_delta</text>
+              <text x="188" y="214">credits_pct_baseline</text>
+            </g>
+            <!-- bars from x=200; max width 380 -->
+            <g>
+              <rect x="200" y="22" width="380" height="16" rx="4" fill="var(--accent)"><title>attainment_vs_best — el más informativo</title></rect>
+              <rect x="200" y="58" width="379" height="16" rx="4" fill="var(--accent)"><title>attainment_current</title></rect>
+              <rect x="200" y="94" width="339" height="16" rx="4" fill="var(--accent)"><title>ticket_sentiment_avg</title></rect>
+              <rect x="200" y="130" width="335" height="16" rx="4" fill="var(--accent)"><title>credits_trend_slope</title></rect>
+              <rect x="200" y="166" width="334" height="16" rx="4" fill="var(--accent)"><title>connection_rate_delta_wow</title></rect>
+              <rect x="200" y="202" width="311" height="16" rx="4" fill="var(--accent)"><title>credits_pct_of_baseline_7d</title></rect>
+            </g>
+          </svg>
+        </div>
+        <figcaption>El modelo se apoya sobre todo en el <b>resultado vs. objetivo</b> (¿el cliente está logrando lo que vino a buscar?), el <b>sentimiento en soporte</b> y la <b>tendencia de consumo</b>. Coincide con la intuición de negocio: un cliente que no obtiene valor y se frustra es un cliente que se va.</figcaption>
+      </figure>
+    </section>
+
+    <!-- 07 -->
+    <section id="s7">
+      <div class="sec-head"><span class="num">07</span><h2>¿Cuándo cancela? — análisis de supervivencia</h2></div>
+      <p>El modelo binario dice <em>si</em> una cuenta está en riesgo. Pero PREVENTION/RETENTION también necesitan saber la <b>urgencia</b>: ¿tengo 7 días o 45? Para eso usé <b>análisis de supervivencia</b> (modelo de Cox), la técnica que la medicina usa para estudiar "tiempo hasta un evento".</p>
+      <p>Su superpoder es el <b>censoring</b> (ver §04): aprovecha también a las cuentas que <em>todavía no</em> han cancelado, en vez de descartarlas. Cada cuenta aporta un par <b>(duración, evento)</b>.</p>
+
+      <figure>
+        <div class="fig-head">
+          <h4>Curvas de supervivencia: probabilidad de seguir activo</h4>
+          <span class="tag">Cox · lifelines</span>
+        </div>
+        <div class="chart-scroll">
+          <svg viewBox="0 0 640 320" role="img" aria-label="Curvas de supervivencia para tres cuentas: alto riesgo cae rápido, bajo riesgo se mantiene alto">
+            <!-- grid -->
+            <g stroke="var(--viz-grid)" stroke-width="1">
+              <line x1="60" y1="40" x2="560" y2="40"/>
+              <line x1="60" y1="105" x2="560" y2="105"/>
+              <line x1="60" y1="170" x2="560" y2="170"/>
+              <line x1="60" y1="235" x2="560" y2="235"/>
+            </g>
+            <!-- 50% reference -->
+            <line x1="60" y1="170" x2="560" y2="170" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="2 4"/>
+            <text x="564" y="174" font-size="11" fill="var(--muted)">50%</text>
+            <!-- axes -->
+            <line x1="60" y1="40" x2="60" y2="300" stroke="var(--text-2)" stroke-width="1.5"/>
+            <line x1="60" y1="300" x2="560" y2="300" stroke="var(--text-2)" stroke-width="1.5"/>
+            <g fill="var(--muted)" font-size="12" text-anchor="end">
+              <text x="52" y="44">100%</text>
+              <text x="52" y="109">75%</text>
+              <text x="52" y="174">50%</text>
+              <text x="52" y="239">25%</text>
+              <text x="52" y="304">0%</text>
+            </g>
+            <g fill="var(--text-2)" font-size="12" text-anchor="middle">
+              <text x="60" y="316">0</text>
+              <text x="185" y="316">30</text>
+              <text x="310" y="316">60</text>
+              <text x="435" y="316">90</text>
+              <text x="553" y="316">120</text>
+              <text x="310" y="300" dy="0" opacity="0"></text>
+            </g>
+            <text x="310" y="318" font-size="0"></text>
+            <!-- x scale: 0..120 days over x 60..560 → 4.1667 px/day. y: S=1 →40, S=0 →300 (260px) -->
+            <!-- bajo riesgo: 1,0.98@28,0.93@60,0.89@91,0.86@120 -->
+            <polyline fill="none" stroke="var(--risk-bajo)" stroke-width="3" stroke-linejoin="round"
+              points="60,40 76.7,42 116.7,45 176.7,49.2 226.7,53 310,58.2 393.3,68.6 476.7,74.6 560,76.4"/>
+            <!-- medio riesgo: 1,0.95@28,0.9@42,0.82@60,0.68@91,0.58@120 (dashed) -->
+            <polyline fill="none" stroke="var(--risk-medio)" stroke-width="3" stroke-dasharray="9 5" stroke-linejoin="round"
+              points="60,40 76.7,45 116.7,52 176.7,53 235,66 310,86.8 393.3,123.2 476.7,142 560,149.2"/>
+            <!-- alto riesgo: 1,0.82@7,0.66@14,0.5@21,0.17@28,0.03@42,0.005@60,~0@91 (dotted, thicker) -->
+            <polyline fill="none" stroke="var(--risk-alto)" stroke-width="3.4" stroke-dasharray="2 5" stroke-linecap="round" stroke-linejoin="round"
+              points="60,40 89.2,86.8 118.3,128.4 147.5,170 176.7,255.8 235,292.2 310,298.7 393.3,300 560,300"/>
+            <!-- median marker for alto at 21 days -->
+            <circle cx="147.5" cy="170" r="4.5" fill="var(--risk-alto)"/>
+            <text x="152" y="162" font-size="11" fill="var(--text-2)">mediana ≈ 21 d</text>
+            <!-- end labels -->
+            <g font-size="12" font-weight="700" font-family="var(--font-display)">
+              <text x="512" y="72" fill="var(--risk-bajo)">bajo</text>
+              <text x="512" y="145" fill="var(--risk-medio)">medio</text>
+              <text x="190" y="285" fill="var(--risk-alto)">alto riesgo</text>
+            </g>
+            <text x="310" y="335" font-size="0"></text>
+          </svg>
+        </div>
+        <div class="viz-legend" aria-hidden="true">
+          <span class="lg"><span class="sw" style="border-color:var(--risk-bajo)"></span> Bajo riesgo (línea sólida)</span>
+          <span class="lg"><span class="sw" style="border-color:var(--risk-medio);border-top-style:dashed"></span> Riesgo medio (guiones)</span>
+          <span class="lg"><span class="sw" style="border-color:var(--risk-alto);border-top-style:dotted"></span> Alto riesgo (puntos)</span>
+        </div>
+        <figcaption>Eje X = días desde el corte (semana 8). Cada curva es la probabilidad de que la cuenta <b>siga activa</b>. La cuenta de alto riesgo cruza el 50% a los <b>~21 días</b> (su "mediana de vida") y se desploma; las de riesgo bajo/medio nunca cruzan el 50% en la ventana. <b>Ese número — 21 días — es lo que le dice a RETENTION que actúe ya.</b></figcaption>
+      </figure>
+
+      <figure>
+        <div class="fig-head">
+          <h4>Hazard ratios: ninguna señal domina</h4>
+          <span class="tag">exp(coef) del Cox</span>
+        </div>
+        <div class="chart-scroll">
+          <svg viewBox="0 0 620 220" role="img" aria-label="Hazard ratios entre 1.06 y 1.16; ninguna señal domina el riesgo">
+            <line x1="200" y1="14" x2="200" y2="190" stroke="var(--text-2)" stroke-width="1.3" stroke-dasharray="3 3"/>
+            <text x="200" y="208" font-size="11" fill="var(--muted)" text-anchor="middle">HR = 1 (sin efecto)</text>
+            <g font-size="12" fill="var(--text-2)" text-anchor="end" font-family="var(--font-mono)">
+              <text x="190" y="35">weeks_below_20pct</text>
+              <text x="190" y="71">tickets_unresolved_14d</text>
+              <text x="190" y="107">sentinel_alert_level</text>
+              <text x="190" y="143">payment_failures_90d</text>
+              <text x="190" y="179">guardian_msgs_unans</text>
+            </g>
+            <g>
+              <rect x="200" y="24" width="340" height="16" rx="4" fill="var(--accent)"><title>weeks_below_20pct_baseline: ×1.16</title></rect>
+              <rect x="200" y="60" width="227" height="16" rx="4" fill="var(--accent)"><title>tickets_unresolved_14d: ×1.11</title></rect>
+              <rect x="200" y="96" width="216" height="16" rx="4" fill="var(--accent)"><title>sentinel_alert_level_numeric: ×1.10</title></rect>
+              <rect x="200" y="132" width="132" height="16" rx="4" fill="var(--accent)"><title>payment_failures_90d: ×1.06</title></rect>
+              <rect x="200" y="168" width="128" height="16" rx="4" fill="var(--accent)"><title>guardian_messages_unanswered: ×1.06</title></rect>
+            </g>
+            <g font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--font-display)">
+              <text x="548" y="37">×1.16</text>
+              <text x="435" y="73">×1.11</text>
+              <text x="424" y="109">×1.10</text>
+              <text x="340" y="145">×1.06</text>
+              <text x="336" y="181">×1.06</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption>Un hazard ratio (HR) dice cuánto multiplica una señal el riesgo <em>instantáneo</em> de cancelar. Al excluir la bandera confirmatoria, <b>ninguna señal domina</b>: el riesgo se acumula de varias señales conductuales débiles (semanas de bajo uso, tickets sin resolver, alertas). <b>Eso es una fortaleza</b> — el modelo no depende de un único indicador casi-etiqueta. La interpretabilidad por HR es una ventaja del Cox frente a una caja negra.</figcaption>
+      </figure>
+    </section>
+
+    <!-- 08 -->
+    <section id="s8">
+      <div class="sec-head"><span class="num">08</span><h2>Cómo lo consumen los agentes</h2></div>
+      <p>Envolví el modelo en una <b>API HTTP (FastAPI)</b> con documentación interactiva automática. El equipo de agentes integra contra una firma estable — no necesitan saber nada de machine learning.</p>
+      <div class="two-col">
+        <div>
+          <pre><span class="cm"># El agente llama:</span>
+POST /predict
+<span class="cm"># POST /decide → objeto de DECISIÓN</span>
+{ "p_hat_calibrated": 0.24,
+  "days_to_churn": 21,
+  "drivers": ["attainment_vs_best", …],
+  "cause_action": "PREVENTION: …",
+  "expected_mrr_saved": 85.3 }
+
+<span class="cm"># /predict (score simple) sigue disponible</span></pre>
+        </div>
+        <div>
+          <p style="margin-top:.2rem"><b>Dos historias que alimenta mi pieza:</b></p>
+          <div class="value" style="margin:.4rem 0">
+            <div class="vt">① ¿A quién primero?</div>
+            <p>El <span class="body-em">risk_score</span> (el <b>p̂</b> de la columna Churn Risk) ordena la cartera. USAGE ALERT prioriza y PREVENTION/RETENTION atacan el top de riesgo. (Modelo binario · Precision@50 = 0.82)</p>
+          </div>
+          <div class="value">
+            <div class="vt">② ¿Con cuánta urgencia?</div>
+            <p>La <span class="body-em">mediana de días a churn</span> calibra la intensidad: 21 días = llamar hoy; 60+ = un email basta. (Modelo de supervivencia)</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="k">Detalle honesto (y correcto)</span>
+        El <span class="mono">risk_score</span> es excelente para <b>ordenar</b> (ranking), pero no es una probabilidad calibrada — por diseño, al compensar el desbalance de clases. Los agentes lo usan como prioridad, no como "% exacto". Está documentado.
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="s9">
+      <div class="sec-head"><span class="num">09</span><h2>Mi aporte y el valor que agrega</h2></div>
+      <p>Vine de desarrollo de software y este fue mi primer proyecto de datos. Lo que entrego no es un notebook suelto: es un <b>componente de producción en miniatura</b>, probado y listo para integrar.</p>
+      <div class="value-grid">
+        <div class="value"><div class="vt">Convierto ruido en decisiones</div><p>Señales dispersas (uso, soporte, facturación) → un número accionable que dispara al agente correcto.</p></div>
+        <div class="value"><div class="vt">Rigor, no solo un modelo</div><p>Sin data leakage (verificado en revisión), split correcto, métricas honestas para clases desbalanceadas.</p></div>
+        <div class="value"><div class="vt">Dos ángulos, no uno</div><p>"Quién" (clasificación) + "cuándo" (supervivencia). Priorización <em>y</em> urgencia para el agente.</p></div>
+        <div class="value"><div class="vt">Listo para el equipo</div><p>API con Swagger + firma estable: los agentes integran hoy, sin tocar el modelo.</p></div>
+        <div class="value"><div class="vt">Diseñado para escalar</div><p>Del MVP al diseño completo se agregan columnas; el pipeline no se reescribe.</p></div>
+        <div class="value"><div class="vt">Reproducible y probado</div><p>22 pruebas en verde, semilla fija, todo el pipeline corre de punta a punta con un comando.</p></div>
+      </div>
+
+      <h3>Limitaciones que reconozco (y por qué eso suma)</h3>
+      <p class="measure">Nombrarlas demuestra criterio — un modelo que "nunca falla" es sospechoso. Estas son deudas conscientes para la fase de producción:</p>
+      <ul class="prose">
+        <li><b>Datos sintéticos:</b> las métricas reflejan la señal inyectada, no clientes reales. El valor está en el pipeline y el método, listos para datos reales.</li>
+        <li><b>Excluí <span class="mono">cancel_at_period_end</span> a propósito:</b> es confirmatoria (el cliente ya avisó), no predictiva. Incluirla sería inflar el número con una casi-etiqueta; el modelo usa solo señales conductuales (0.82).</li>
+        <li><b>Score sin calibrar:</b> válido para ranking; para leerlo como probabilidad, se envuelve con calibración (una línea más).</li>
+        <li><b>Redundancia de una feature</b> y <b>echo_causa_codigo</b> como posible fuente de leakage con datos reales — anotadas para vigilar al conectar producción.</li>
+      </ul>
+      <div class="callout">
+        <span class="k">En una frase</span>
+        Mi aporte es el <b>cerebro predictivo</b> de la plataforma: transforma comportamiento en riesgo priorizado y urgencia estimada, con el rigor para que el equipo confíe en él y actúe.
+      </div>
+    </section>
+
+    <footer>
+      <p><span class="tag">generate_data.py</span> <span class="tag">features.py</span> <span class="tag">train.py</span> <span class="tag">predict.py</span> <span class="tag">api.py</span> <span class="tag">survival.py</span></p>
+      <p>OpenAI Build Week · Pieza de análisis y predicción. Métricas sobre dataset sintético (1 000 cuentas × 26 semanas, 17 features conductuales). Los gráficos usan valores reales producidos por el modelo.</p>
+    </footer>
+
+  </main>
+</div>
+</div>

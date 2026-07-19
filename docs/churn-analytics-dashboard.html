@@ -1,0 +1,323 @@
+<title>ChurnControl · Analítica del modelo</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0a0f16; --bg-2:#0e1520; --surface:#131c28; --surface-2:#18232f;
+    --line:#233140; --ink:#eaf2fa; --ink-2:#93a7b8; --muted:#5f7285;
+    --accent:#4f9bef; --accent-deep:#9ec5f4; --risk:#e66767; --good:#41c141; --gold:#e0a437;
+    --grid:#20303f;
+    --seq-1:#2c5c93; --seq-2:#3987e5; --seq-3:#6da7ec;
+    --risk-bajo:#5a7fa8; --risk-medio:#4f9bef; --risk-alto:#9ec5f4;
+    --font:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code",Consolas,"SF Mono",ui-monospace,Menlo,monospace;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:var(--font); color:var(--ink);
+    background:
+      radial-gradient(1100px 560px at 82% -8%, rgba(79,155,239,.12), transparent 60%),
+      radial-gradient(800px 460px at -5% 108%, rgba(158,197,244,.06), transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  .wrap{ max-width:1220px; margin:0 auto; padding:0 clamp(1rem,3vw,2rem) 4rem; }
+
+  /* topbar */
+  .topbar{ position:sticky; top:0; z-index:10; background:color-mix(in srgb,var(--bg) 90%,transparent);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .topbar .inner{ max-width:1220px; margin:0 auto; padding:.85rem clamp(1rem,3vw,2rem); display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+  .brand{ display:flex; align-items:center; gap:.6rem; font-weight:700; letter-spacing:-.01em; }
+  .brand .logo{ width:26px; height:26px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--accent-deep)); display:grid; place-items:center; color:#06101c; font-weight:800; font-size:.9rem; }
+  .brand small{ display:block; font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; font-weight:600; }
+  .topbar .meta{ font-family:var(--mono); font-size:.76rem; color:var(--ink-2); }
+  .topbar .meta b{ color:var(--good); }
+
+  header.hero{ padding:2.2rem 0 1rem; }
+  .eyebrow{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.16em; font-size:.72rem; color:var(--accent); }
+  header.hero h1{ font-size:clamp(1.7rem,3.6vw,2.5rem); font-weight:800; letter-spacing:-.025em; margin:.5rem 0 .3rem; text-wrap:balance; }
+  header.hero p{ color:var(--ink-2); max-width:60ch; margin:0; }
+
+  /* kpi row */
+  .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin:1.4rem 0 .6rem; }
+  @media (max-width:860px){ .kpis{ grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:520px){ .kpis{ grid-template-columns:1fr;} }
+  .kpi{ background:linear-gradient(180deg,var(--surface),var(--bg-2)); border:1px solid var(--line); border-radius:var(--radius); padding:1.2rem 1.25rem; position:relative; overflow:hidden; }
+  .kpi::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent); }
+  .kpi.good::before{ background:var(--good);} .kpi.warn::before{ background:var(--gold);}
+  .kpi .n{ font-size:clamp(1.9rem,4vw,2.6rem); font-weight:800; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
+  .kpi .n small{ font-size:.42em; font-weight:700; color:var(--ink-2); }
+  .kpi .l{ font-weight:700; margin-top:.4rem; font-size:.98rem; }
+  .kpi .s{ color:var(--ink-2); font-size:.82rem; margin-top:.25rem; }
+
+  .substrip{ display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1.6rem; }
+  .pill{ font-family:var(--mono); font-size:.76rem; padding:.35rem .7rem; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); }
+  .pill b{ color:var(--ink); }
+
+  /* grid of panels */
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; }
+  @media (max-width:860px){ .grid{ grid-template-columns:1fr;} }
+  .panel{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.3rem; }
+  .panel.wide{ grid-column:1 / -1; }
+  .panel h3{ margin:0 0 .2rem; font-size:1.08rem; font-weight:700; }
+  .panel .sub{ color:var(--ink-2); font-size:.85rem; margin:0 0 1rem; }
+  .tag{ font-family:var(--mono); font-size:.68rem; padding:.12rem .5rem; border-radius:6px; background:var(--bg-2); color:var(--ink-2); border:1px solid var(--line); }
+  .panel .hd{ display:flex; justify-content:space-between; align-items:baseline; gap:1rem; }
+
+  .chart-scroll{ overflow-x:auto; }
+  svg{ max-width:100%; height:auto; display:block; }
+  text{ font-family:var(--font); }
+  .legend{ display:flex; gap:1.1rem; flex-wrap:wrap; font-size:.8rem; color:var(--ink-2); margin-top:.5rem; }
+  .legend .lg{ display:inline-flex; align-items:center; gap:.4rem; }
+  .legend .sw{ width:22px; border-top-width:3px; border-top-style:solid; }
+
+  table{ width:100%; border-collapse:collapse; font-size:.88rem; }
+  th,td{ text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line); }
+  th{ font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; }
+  td.num,th.num{ text-align:right; font-variant-numeric:tabular-nums; font-family:var(--mono); }
+  tr:last-child td{ border-bottom:none; }
+  .bar-cell{ position:relative; }
+  .bar-cell .barfill{ position:absolute; left:0; top:50%; transform:translateY(-50%); height:60%; border-radius:4px; background:linear-gradient(90deg,var(--seq-1),var(--seq-2)); opacity:.35; }
+  .bar-cell span{ position:relative; }
+
+  .note{ background:var(--bg-2); border:1px solid var(--line); border-left:3px solid var(--gold); border-radius:10px; padding:.9rem 1.1rem; font-size:.9rem; color:var(--ink-2); margin-top:1.1rem; }
+  .note b{ color:var(--ink); }
+  .k{ font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); display:block; margin-bottom:.3rem; }
+
+  .win{ color:var(--good); font-weight:700; }
+  .foot{ color:var(--muted); font-size:.8rem; font-family:var(--font); margin-top:1.6rem; border-top:1px solid var(--line); padding-top:1.2rem; }
+  code{ font-family:var(--mono); font-size:.85em; color:var(--accent-deep); }
+</style>
+
+<div class="topbar"><div class="inner">
+  <div class="brand"><span class="logo">◈</span> <div>ChurnControl <small>Analítica del modelo</small></div></div>
+  <div class="meta">motor de decisión · <b>LIVE</b> · sintético + real</div>
+</div></div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">El p̂ que prioriza por valor</div>
+    <h1>De un score de riesgo a una decisión con plata</h1>
+    <p>No solo <em>quién</em> va a cancelar — sino <b>cuánto MRR</b> está en juego, <b>cuándo</b>, <b>por qué</b> y <b>qué hacer</b>. Todo calibrado y validado en datos sintéticos <b>y reales</b>.</p>
+
+    <div class="kpis">
+      <div class="kpi good">
+        <div class="n">$13.7<small>k</small></div>
+        <div class="l">MRR salvable / ciclo</div>
+        <div class="s">Valor esperado de atender el top-50 por riesgo × MRR.</div>
+      </div>
+      <div class="kpi">
+        <div class="n">0.82</div>
+        <div class="l">Precision@50</div>
+        <div class="s">De las 50 de mayor riesgo, ~41 cancelan (base 5.2%).</div>
+      </div>
+      <div class="kpi">
+        <div class="n">0.035</div>
+        <div class="l">Brier (calibrado)</div>
+        <div class="s">Cuando el modelo dice 70%, es 70%. Prob. real, no ranking.</div>
+      </div>
+      <div class="kpi warn">
+        <div class="n">2.6<small>×</small></div>
+        <div class="l">Lift vs regla simple</div>
+        <div class="s">Modelo 0.82 vs mejor regla 0.32 en Precision@50.</div>
+      </div>
+    </div>
+    <div class="substrip">
+      <span class="pill">PR-AUC <b>0.48</b></span>
+      <span class="pill">base rate <b>5.2%</b></span>
+      <span class="pill">C-index survival <b>0.64</b></span>
+      <span class="pill">17 features conductuales</span>
+      <span class="pill">38 tests ✓</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- Ranking por MRR -->
+    <div class="panel wide">
+      <div class="hd"><div><h3>Cola de intervención — priorizada por MRR esperado salvado</h3>
+        <p class="sub">No por riesgo crudo: una cuenta de $999 al 40% vale más que una de $49 al 90%.</p></div>
+        <span class="tag">expected_mrr_saved</span></div>
+      <div class="chart-scroll">
+        <table>
+          <thead><tr><th>#</th><th>Cuenta</th><th class="num">MRR esperado salvado</th><th>prioridad</th></tr></thead>
+          <tbody id="mrr-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Precision@K uplift -->
+    <div class="panel">
+      <div class="hd"><h3>El modelo aporta lift real</h3><span class="tag">Precision@K</span></div>
+      <p class="sub">Modelo vs "ordenar por días sin actividad" (regla trivial).</p>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 500 300" role="img" aria-label="Precision@K: el modelo (0.6-1.0) supera claramente a la regla simple (0.2-0.32) en todos los K">
+          <g stroke="var(--grid)" stroke-width="1">
+            <line x1="52" y1="40" x2="480" y2="40"/><line x1="52" y1="100" x2="480" y2="100"/>
+            <line x1="52" y1="160" x2="480" y2="160"/><line x1="52" y1="220" x2="480" y2="220"/>
+          </g>
+          <g fill="var(--muted)" font-size="11" text-anchor="end">
+            <text x="44" y="44">1.0</text><text x="44" y="104">0.75</text><text x="44" y="164">0.5</text><text x="44" y="224">0.25</text><text x="44" y="284">0</text>
+          </g>
+          <line x1="52" y1="280" x2="480" y2="280" stroke="var(--ink-2)" stroke-width="1.3"/>
+          <!-- x: K [10,25,50,75,100,150,200] mapped 52..480 by index; y: val*240 from y=280 -->
+          <!-- model line -->
+          <polyline fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"
+            points="52,40 123.3,68.8 194.7,83.2 266,84.8 337.3,90.4 408.7,112 480,132.4"/>
+          <g fill="var(--accent)">
+            <circle cx="52" cy="40" r="4"/><circle cx="123.3" cy="68.8" r="4"/><circle cx="194.7" cy="83.2" r="4"/><circle cx="266" cy="84.8" r="4"/><circle cx="337.3" cy="90.4" r="4"/><circle cx="408.7" cy="112" r="4"/><circle cx="480" cy="132.4" r="4"/>
+          </g>
+          <!-- rule line -->
+          <polyline fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round"
+            points="52,232 123.3,203.2 194.7,203.2 266,206.4 337.3,208 408.7,211.2 480,223.6"/>
+          <text x="200" y="76" fill="var(--accent)" font-size="12.5" font-weight="700">modelo</text>
+          <text x="330" y="228" fill="var(--muted)" font-size="12.5" font-weight="700">regla simple</text>
+          <g fill="var(--ink-2)" font-size="11" text-anchor="middle">
+            <text x="52" y="296">10</text><text x="194.7" y="296">50</text><text x="337.3" y="296">100</text><text x="480" y="296">200</text>
+            <text x="266" y="300" font-size="0"></text>
+          </g>
+        </svg>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span class="lg"><span class="sw" style="border-color:var(--accent)"></span> modelo (LightGBM)</span>
+        <span class="lg"><span class="sw" style="border-color:var(--muted);border-top-style:dashed"></span> regla: días sin actividad</span>
+      </div>
+    </div>
+
+    <!-- Reliability -->
+    <div class="panel">
+      <div class="hd"><h3>Calibración: "cuando digo X%, pasa X%"</h3><span class="tag">reliability</span></div>
+      <p class="sub">Probabilidad predicha vs churn observado. La diagonal es la calibración perfecta.</p>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 340 300" role="img" aria-label="Reliability diagram: los puntos observados siguen la diagonal ideal, el modelo está bien calibrado">
+          <g stroke="var(--grid)" stroke-width="1">
+            <line x1="50" y1="40" x2="300" y2="40"/><line x1="50" y1="100" x2="300" y2="100"/>
+            <line x1="50" y1="160" x2="300" y2="160"/><line x1="50" y1="220" x2="300" y2="220"/>
+          </g>
+          <line x1="50" y1="40" x2="50" y2="270" stroke="var(--ink-2)" stroke-width="1.3"/>
+          <line x1="50" y1="270" x2="300" y2="270" stroke="var(--ink-2)" stroke-width="1.3"/>
+          <!-- ideal diagonal: (0,0)->(1,1) mapped x 50..300, y 270..20 -->
+          <line x1="50" y1="270" x2="300" y2="20" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 4"/>
+          <text x="250" y="45" fill="var(--muted)" font-size="10.5">ideal</text>
+          <!-- points: x=pred*250+50 ; y=270 - obs*250 -->
+          <g fill="var(--accent)">
+            <circle cx="62.5" cy="264.4" r="4.5"><title>pred 0.05 → obs 0.02 (n=5187)</title></circle>
+            <circle cx="87.5" cy="237.5" r="4.5"><title>pred 0.15 → obs 0.13 (n=169)</title></circle>
+            <circle cx="112.5" cy="234.9" r="4.5"><title>pred 0.25 → obs 0.14 (n=57)</title></circle>
+            <circle cx="137.5" cy="170.7" r="4.5"><title>pred 0.35 → obs 0.40 (n=68)</title></circle>
+            <circle cx="162.5" cy="163.6" r="4.5"><title>pred 0.45 → obs 0.43 (n=47)</title></circle>
+            <circle cx="187.5" cy="112.1" r="4.5"><title>pred 0.55 → obs 0.63 (n=38)</title></circle>
+            <circle cx="212.5" cy="97.9" r="4.5"><title>pred 0.65 → obs 0.69 (n=93)</title></circle>
+            <circle cx="237.5" cy="45" r="5.5"><title>pred 0.75 → obs 0.90 (n=10)</title></circle>
+          </g>
+          <g fill="var(--ink-2)" font-size="11" text-anchor="middle">
+            <text x="50" y="286">0</text><text x="175" y="286">0.5</text><text x="300" y="286">1.0</text>
+          </g>
+          <text x="175" y="299" fill="var(--muted)" font-size="10.5" text-anchor="middle">prob. predicha</text>
+          <text x="18" y="155" fill="var(--muted)" font-size="10.5" text-anchor="middle" transform="rotate(-90 18 155)">churn observado</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Survival -->
+    <div class="panel">
+      <div class="hd"><h3>¿Cuándo cancela? — supervivencia</h3><span class="tag">Cox · lifelines</span></div>
+      <p class="sub">Días hasta churn. La cuenta de alto riesgo cae al 50% a los ~21 días.</p>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 460 280" role="img" aria-label="Curvas de supervivencia: alto riesgo cae rápido cruzando 50% a 21 días">
+          <g stroke="var(--grid)" stroke-width="1">
+            <line x1="46" y1="30" x2="420" y2="30"/><line x1="46" y1="95" x2="420" y2="95"/>
+            <line x1="46" y1="160" x2="420" y2="160"/>
+          </g>
+          <line x1="46" y1="160" x2="420" y2="160" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 4"/>
+          <text x="424" y="163" font-size="10" fill="var(--muted)">50%</text>
+          <line x1="46" y1="30" x2="46" y2="250" stroke="var(--ink-2)" stroke-width="1.2"/>
+          <line x1="46" y1="250" x2="420" y2="250" stroke="var(--ink-2)" stroke-width="1.2"/>
+          <g fill="var(--muted)" font-size="10" text-anchor="end"><text x="40" y="34">100%</text><text x="40" y="164">50%</text><text x="40" y="254">0%</text></g>
+          <g fill="var(--ink-2)" font-size="10" text-anchor="middle"><text x="46" y="266">0</text><text x="171" y="266">30</text><text x="296" y="266">60</text><text x="420" y="266">120 d</text></g>
+          <!-- scale x 0..120 -> 46..420 (3.117/day); y S=1->30, S=0->250 (220) -->
+          <polyline fill="none" stroke="var(--risk-bajo)" stroke-width="2.6" stroke-dasharray="2 5" stroke-linecap="round"
+            points="46,30 68.8,34.4 106.4,41 165.5,50 227,57 296,58.8 371,81.4 420,60.8"/>
+          <polyline fill="none" stroke="var(--risk-medio)" stroke-width="2.6" stroke-dasharray="8 5"
+            points="46,30 106.4,56 165.5,59 227,89 296,138 371,181 420,157.6"/>
+          <polyline fill="none" stroke="var(--risk-alto)" stroke-width="3"
+            points="46,30 68.8,133 90,190 111,160 133,244 227,249 296,250 420,250"/>
+          <circle cx="111" cy="160" r="4" fill="var(--risk-alto)"/>
+          <text x="116" y="152" font-size="10.5" fill="var(--ink)" font-weight="700">~21 d</text>
+          <g font-size="11.5" font-weight="700"><text x="378" y="52" fill="var(--risk-bajo)">bajo</text><text x="376" y="150" fill="var(--risk-medio)">medio</text><text x="150" y="238" fill="var(--risk-alto)">alto</text></g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- SHAP -->
+    <div class="panel">
+      <div class="hd"><h3>Por qué ESTA cuenta — y qué hacer</h3><span class="tag">SHAP local</span></div>
+      <p class="sub">Cuenta NimbusStock (ejemplo): drivers que empujan su riesgo, por cuenta.</p>
+      <div class="chart-scroll">
+        <svg viewBox="0 0 460 210" role="img" aria-label="Drivers SHAP de una cuenta: attainment vs best, sentimiento de tickets y consumo empujan el riesgo">
+          <g font-size="11.5" fill="var(--ink-2)" text-anchor="end" font-family="var(--mono)">
+            <text x="176" y="34">attainment_vs_best</text>
+            <text x="176" y="74">ticket_sentiment_avg</text>
+            <text x="176" y="114">credits_pct_baseline</text>
+            <text x="176" y="154">weeks_no_cumple</text>
+          </g>
+          <line x1="186" y1="14" x2="186" y2="176" stroke="var(--ink-2)" stroke-width="1.1" stroke-dasharray="3 3"/>
+          <g>
+            <rect x="186" y="22" width="230" height="18" rx="4" fill="var(--risk)"><title>+ empuja el riesgo</title></rect>
+            <rect x="186" y="62" width="176" height="18" rx="4" fill="var(--risk)"/>
+            <rect x="186" y="102" width="150" height="18" rx="4" fill="var(--risk)"/>
+            <rect x="186" y="142" width="96" height="18" rx="4" fill="var(--risk)"/>
+          </g>
+          <text x="186" y="194" font-size="10.5" fill="var(--muted)">← baja riesgo   |   sube riesgo →</text>
+        </svg>
+      </div>
+      <div class="note" style="margin-top:.6rem"><span class="k">Acción recomendada</span>
+        <b>PREVENTION:</b> reactivación de uso — mostrar quick-win y agendar sesión de valor. <span style="color:var(--muted)">(riesgo calibrado 24% · $85 esperado salvado)</span></div>
+    </div>
+
+    <!-- Synthetic vs Telco -->
+    <div class="panel wide">
+      <div class="hd"><div><h3>Validado en datos reales, no solo los míos</h3>
+        <p class="sub">El mismo pipeline sobre IBM Telco Customer Churn (7.043 clientes reales). Las métricas se sostienen.</p></div>
+        <span class="tag">prueba de realidad</span></div>
+      <div class="chart-scroll">
+        <table>
+          <thead><tr><th>Dataset</th><th class="num">Precision@50</th><th class="num">PR-AUC</th><th class="num">C-index (survival)</th><th class="num">churn base</th></tr></thead>
+          <tbody>
+            <tr><td>Sintético (estructura ChurnControl)</td><td class="num">0.82</td><td class="num">0.48</td><td class="num">0.64</td><td class="num">5.2%</td></tr>
+            <tr><td>IBM Telco <span class="tag">real</span></td><td class="num">0.80</td><td class="num">0.62</td><td class="num">0.90</td><td class="num">26.5%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note"><b>Por qué importa:</b> corre el pipeline idéntico sobre un dataset público reconocido y las métricas aguantan — esto responde de frente a "los datos sintéticos tienen la respuesta cableada". El C-index 0.90 de Telco es alto porque su <code>tenure</code> es casi determinante; el 0.64 del sintético es una tarea de timing conductual más difícil y honesta.</div>
+    </div>
+
+  </div>
+
+  <div class="foot">
+    ChurnControl · Analítica de la pieza de predicción. Métricas reproducibles por código (<code>src/export_metrics.py</code> → <code>dashboard_metrics.json</code>). Sintético: 1.000 cuentas × 26 semanas, 17 features conductuales. Real: IBM Telco Customer Churn. `cancel_at_period_end` excluido a propósito (confirmatoria, no predictiva).
+  </div>
+</div>
+
+<script>
+  var TOP = [
+    {account_id:678, v:565.85},{account_id:603, v:560.53},{account_id:681, v:559.52},
+    {account_id:194, v:501.96},{account_id:995, v:488.85},{account_id:945, v:466.26},
+    {account_id:366, v:457.20},{account_id:986, v:456.41},{account_id:409, v:453.70},
+    {account_id:495, v:422.44}
+  ];
+  var max = TOP[0].v;
+  var prio = ["crítica","crítica","crítica","alta","alta","alta","alta","media","media","media"];
+  var rows = TOP.map(function(r,i){
+    var pct = (r.v/max*100).toFixed(0);
+    var col = i<3 ? "var(--risk)" : (i<7 ? "var(--gold)" : "var(--accent)");
+    return '<tr>'+
+      '<td class="num">'+(i+1)+'</td>'+
+      '<td>Cuenta #'+r.account_id+'</td>'+
+      '<td class="num bar-cell"><span class="barfill" style="width:'+pct+'%"></span><span>$'+r.v.toFixed(2)+'</span></td>'+
+      '<td><span style="color:'+col+';font-weight:700">'+prio[i]+'</span></td>'+
+    '</tr>';
+  }).join("");
+  document.getElementById("mrr-rows").innerHTML = rows;
+</script>

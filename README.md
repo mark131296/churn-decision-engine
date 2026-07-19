@@ -7,6 +7,19 @@ en una **decisión con valor económico** — no solo *quién* va a cancelar, si
 > OpenAI Build Week · pieza de análisis y predicción (Mark). Se integra con la plataforma de
 > agentes ChurnControl vía una API HTTP.
 
+## Demo y presentación
+
+- 📊 **Dashboard analítico** — priorización por MRR, calibración, lift vs baseline, survival, Telco:
+  [ver online](https://claude.ai/code/artifact/691bd00b-f072-4643-b5d6-cf001f38e21e) · [`docs/churn-analytics-dashboard.html`](docs/churn-analytics-dashboard.html)
+- 🎯 **Deck (pitch)**:
+  [ver online](https://claude.ai/code/artifact/5b1d0e30-8982-4d90-8ca5-d1058b1d0ea0) · [`docs/churn-team-pitch.html`](docs/churn-team-pitch.html)
+- 📉 **Explicación detallada** (conceptos + método):
+  [ver online](https://claude.ai/code/artifact/694bbc71-da5c-4c77-a9c2-ea0ae04caa17) · [`docs/churn-solution-explainer.html`](docs/churn-solution-explainer.html)
+- 📐 **Estructura de datos de referencia**: [`docs/estructura-datos-churn-prediction.md`](docs/estructura-datos-churn-prediction.md)
+
+> Los `.html` son self-contained — clónalos y ábrelos en el navegador. Los links "online" son
+> artefactos de Claude; requieren que el autor los comparta públicamente.
+
 ## Resultados
 
 | Métrica | Sintético (estructura ChurnControl) | IBM Telco (real) |
