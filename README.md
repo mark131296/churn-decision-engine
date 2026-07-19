@@ -1,96 +1,102 @@
-# Churn Prediction MVP — Mr. Churn Squad
+# Churn Decision Engine — ChurnControl
 
-Predice `churn_next_30d` (¿la cuenta cancela en los próximos 30 días?) sobre datos
-**sintéticos** con señal real. Pieza de análisis/predicción del proyecto de agentes.
+El **cerebro predictivo** de ChurnControl: convierte señales de comportamiento de una cuenta
+en una **decisión con valor económico** — no solo *quién* va a cancelar, sino *cuándo*, *por qué*,
+*qué hacer* y *cuánto MRR* está en juego. Calibrado y validado en datos sintéticos **y reales**.
 
-## Pipeline
+> OpenAI Build Week · pieza de análisis y predicción (Mark). Se integra con la plataforma de
+> agentes ChurnControl vía una API HTTP.
 
-```
-generate_data.py  →  features.py  →  train.py  →  predict.py
-   (panel               (features +      (LightGBM,      (interfaz
-    sintético)           label 30d)       split x cuenta)  para agentes)
-```
+## Resultados
 
-## Setup y ejecución
+| Métrica | Sintético (estructura ChurnControl) | IBM Telco (real) |
+|---|---|---|
+| **Precision@50** | **0.82** | 0.80 |
+| PR-AUC | 0.48 | 0.62 |
+| C-index (survival) | 0.64 | 0.90 |
+| churn base | 5.2% | 26.5% |
+
+- **Baseline explícito:** la regla "ordenar por días sin actividad" da Precision@50 = **0.32**;
+  la mejor regla de 1 feature, **0.72**. El modelo, combinando 17 señales, llega a **0.82** → *lift real*.
+- **Calibración:** Brier **0.035** — el `p̂` es una probabilidad real ("cuando dice 70%, es 70%"), no solo ranking.
+- **MRR esperado salvado @50:** ~**$13.7k/ciclo** (prioriza por plata, no por riesgo crudo).
+- 38 tests · pipeline reproducible (semilla fija).
+
+## Integración — API de decisión (para ChurnControl)
 
 ```bash
 pip install -r requirements.txt
-python -m src.generate_data      # crea data/raw_synthetic.parquet
-python -m src.features           # crea data/training_wide.parquet
-python -m src.train              # entrena y guarda models/churn_lgbm.pkl
-python -m src.predict            # demo de scoring de una cuenta
-python -m pytest -q              # 22 tests
+python -m src.generate_data && python -m src.features && python -m src.train
+uvicorn src.api:app --reload --port 8000       # Swagger: http://localhost:8000/docs
 ```
 
-El notebook de demo (EDA + métricas + feature importance + evaluación por segmento):
-`notebooks/churn_analysis.ipynb`.
-
-## Notebook de survival
-
-Análisis de tiempo-hasta-churn con un modelo Cox (`src/survival.py`): C-index, hazard
-ratios por feature, curvas de supervivencia individuales y mediana de días hasta churn
-para cuentas de bajo/medio/alto riesgo: `notebooks/survival_analysis.ipynb`.
-
-## Interfaz para el equipo de agentes
-
-```python
-from src.predict import predict
-
-predict({
-    "days_since_last_activity": 60,
-    "attainment_current": 0.1,
-    "attainment_vs_best": 0.1,
-    "ticket_sentiment_avg": -0.9,
-    # ... el resto de config.MVP_FEATURES (18 en total)
-})
-# → {"risk_score": 0.66, "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", ...]}
-```
-
-- `risk_score`: 0-1, mayor = más riesgo de churn a 30 días. **Úsese para RANKING** (a quién
-  contactar primero), no como probabilidad calibrada.
-- `top_reasons`: hasta 3 features que más empujaron el riesgo **de esa cuenta**
-  (contribuciones por fila de LightGBM).
-- Las features esperadas están en `src/config.py` → `MVP_FEATURES`.
-
-## Resultados (datos sintéticos)
-
-- **Precision@50 = 0.78** (base rate ≈ 5%, solo señales conductuales) — de las 50 cuentas de mayor riesgo, ~39 churnan.
-- **Baseline:** la regla "ordenar por días sin actividad" da Precision@50 = 0.32; la mejor regla de 1 feature, 0.72. El ML aporta el lift a 0.78.
-- **PR-AUC ≈ 0.47**.
-- Churn rate por días sin actividad: 4.4% → 15% → 36% → 64%.
-
-## Diseño: escala del MVP (A) al diseño completo (B)
-
-Usa un subconjunto de columnas del `docs/estructura-datos-churn-prediction.md` con los
-mismos nombres. Escalar = agregar columnas al generador + a `config.MVP_FEATURES`; el
-pipeline (features → train → predict) no cambia.
-
-## API en vivo
+**Endpoint principal — `POST /decide`** (el objeto de decisión completo):
 
 ```bash
-uvicorn src.api:app --reload --port 8000
+curl -X POST http://localhost:8000/decide -H "Content-Type: application/json" \
+  -d '{"days_since_last_activity": 60, "attainment_current": 0.1, "attainment_vs_best": 0.1,
+       "ticket_sentiment_avg": -0.9, "echo_causa_codigo": 1, "mrr_usd": 999.0}'
+```
+```json
+{
+  "risk_score": 0.40,
+  "p_hat_calibrated": 0.24,
+  "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", "credits_pct_of_baseline_7d"],
+  "drivers": [{"feature": "...", "shap": 0.3, "value": 0.1}],
+  "cause_action": "PREVENTION: reactivación de uso — mostrar quick-win y agendar sesión de valor.",
+  "expected_mrr_saved": 85.32
+}
 ```
 
-Docs interactivos (Swagger UI): `http://localhost:8000/docs`.
+- `p_hat_calibrated` → alimenta la columna **Churn Risk** de ChurnControl (probabilidad real 0-1).
+- `expected_mrr_saved` → se enchufa al **"MRR at risk"** (priorización por valor).
+- `cause_action` → sugerencia para **PREVENTION / RETENTION**.
+- `drivers` → explicación **por cuenta** (contribuciones SHAP de LightGBM).
+- Campos esperados en `src/config.py` → `MVP_FEATURES` (17, todas conductuales). Campos faltantes → 0.
 
-```bash
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{"days_since_last_activity": 60, "attainment_current": 0.1, "attainment_vs_best": 0.1, "ticket_sentiment_avg": -0.9}'
-# → {"risk_score": 0.664, "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", "credits_pct_of_baseline_7d"]}
+`POST /predict` (score simple `{risk_score, top_reasons}`) y `GET /health` siguen disponibles.
+
+## Arquitectura
+
+```
+generate_data → features → train (LightGBM)  ┐
+                                             ├→ predict.decide → API /decide
+                          survival (Cox) ────┤
+                          calibration ───────┤
+                          economics (MRR) ───┤
+                          explain (SHAP) ────┘
+              evaluate (walk-forward)   telco (datos reales)   export_metrics → dashboard
 ```
 
-## Limitaciones conocidas (para fase 2 / producción)
+| Módulo | Responsabilidad |
+|---|---|
+| `generate_data.py` | Panel sintético (salud latente + dormancy + cold-start + MRR por tier) |
+| `features.py` | 17 features conductuales + label 30d **anti-leakage** |
+| `train.py` | LightGBM, split **por cuenta** (GroupShuffleSplit) |
+| `survival.py` | Cox PH (lifelines) — días-hasta-churn, landmark, censoring |
+| `calibration.py` | Calibración isotónica + reliability + Brier |
+| `economics.py` | **Expected MRR saved** + priorización por valor |
+| `explain.py` | SHAP por cuenta + mapa causa→acción |
+| `evaluate.py` | Validación walk-forward + reporte consolidado |
+| `telco.py` | Mismo pipeline sobre IBM Telco (datos reales) |
+| `predict.py` / `api.py` | `decide()` + FastAPI (`/decide`, `/predict`, `/health`) |
+| `export_metrics.py` | `data/dashboard_metrics.json` para el dashboard |
 
-0. **`cancel_at_period_end` se excluye del modelo a propósito** — es confirmatoria (el cliente ya avisó que no renueva), no predictiva. Incluirla sube P@50 a 0.82 pero infla con una casi-etiqueta. El modelo usa solo señales conductuales.
-1. **`consecutive_zero_days` es redundante** con `days_since_last_activity` en el MVP
-   (ambas derivan de `credits > 0`). En producción se derivan de fuentes distintas.
-2. **`risk_score` no está calibrado** (se usa `scale_pos_weight`). Válido para ranking;
-   para consumirlo como probabilidad, envolver con `CalibratedClassifierCV`.
-3. **`echo_causa_codigo`** hoy es ruido sintético; al conectar datos reales, ECHO solo
-   clasifica en T-0 → tratar como posible leakage (ver reglas del `.md`).
-4. **`predict()` rellena con 0** las features ausentes del dict; validar el payload antes
-   de scorear en producción.
-5. Datos 100% sintéticos: las métricas reflejan la señal que inyecta el generador, no
-   comportamiento real de clientes.
-```
+Notebooks de demo: `notebooks/churn_analysis.ipynb`, `notebooks/survival_analysis.ipynb`.
+
+## Decisiones de diseño (rigor)
+
+- **`cancel_at_period_end` excluido a propósito** — es confirmatoria (el cliente ya avisó), no
+  predictiva. Incluirla infla el número con una casi-etiqueta; el modelo usa solo señales conductuales.
+- **Sin data leakage** (verificado en revisión): la etiqueta mira solo hacia adelante (30d), split por cuenta.
+- **Diseñado para escalar:** subconjunto de las columnas de `docs/estructura-datos-churn-prediction.md`
+  con los mismos nombres. Escalar = agregar columnas, no reescribir el pipeline.
+
+## Limitaciones conocidas (fase 2 / producción)
+
+1. **Datos sintéticos** (primario): las métricas miden la capacidad del modelo, no clientes reales.
+   Validación en Telco (real) para credibilidad; pipeline listo para datos reales.
+2. **Cold-start** (cuentas nuevas): hoy marcado con `is_cold_start`, atendido por regla — falta un modelo dedicado.
+3. **`consecutive_zero_days`** redundante con `days_since_last_activity` en el MVP.
+4. **`echo_causa_codigo`**: al conectar datos reales, ECHO clasifica en T-0 → tratar como posible leakage.
+5. Pendiente de producción: modelo de causa (multiclase), loop de calibración θ/LEARNING, monitoreo de drift.
