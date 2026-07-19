@@ -132,6 +132,66 @@
     </div>
   </header>
 
+  <!-- MOTOR DE CARTERA -->
+  <section style="margin:1.4rem 0 .2rem">
+    <div class="eyebrow">Alimenta todo el Control Report</div>
+    <h1 style="font-size:clamp(1.5rem,3.2vw,2.1rem);margin:.4rem 0 .2rem">Motor de cartera</h1>
+    <p style="color:var(--ink-2);max-width:62ch;margin:0 0 1rem">Un solo llamado (<code>POST /portfolio</code>) devuelve los agregados que pintan el radar de riesgo, el MRR at risk, la trayectoria de churn y la cola de acciones de ChurnControl.</p>
+    <div class="kpis">
+      <div class="kpi warn"><div class="n">$272<small>k</small></div><div class="l">MRR at risk</div><div class="s">Σ p̂ × MRR de toda la cartera (5.673 cuentas-semana).</div></div>
+      <div class="kpi"><div class="n">343<small> ±31</small></div><div class="l">Churn esperado (30d)</div><div class="s">≈6% · con banda de confianza (Poisson-binomial).</div></div>
+      <div class="kpi good"><div class="n">$37.9<small>k</small></div><div class="l">Salvable (top-150)</div><div class="s">Valor de atender la cola priorizada por MRR.</div></div>
+      <div class="kpi"><div class="n">+7.3<small>pp</small></div><div class="l">Uplift (treated)</div><div class="s">Retención 85% con intervención vs 78% sin.</div></div>
+    </div>
+    <div class="substrip" style="margin:1rem 0 0">
+      <span class="pill" style="border-color:var(--risk)"><b style="color:var(--risk)">192</b> críticas</span>
+      <span class="pill" style="border-color:var(--gold)"><b style="color:var(--gold)">125</b> altas</span>
+      <span class="pill"><b style="color:var(--accent)">292</b> medias</span>
+      <span class="pill"><b style="color:var(--good)">5064</b> sanas</span>
+      <span class="pill">= el <b>Risk Radar</b> de ChurnControl</span>
+    </div>
+  </section>
+
+  <div class="grid" style="margin-bottom:1.1rem">
+    <div class="panel">
+      <div class="hd"><h3>Prioriza por valor, no solo por riesgo</h3><span class="tag">riesgo × MRR</span></div>
+      <p class="sub">Cada punto = una cuenta en riesgo. La zona valiosa es <b>arriba-derecha</b> (caro Y urgente) — y hay cuentas de $2k en riesgo <em>medio</em> que igual conviene atender.</p>
+      <div class="chart-scroll"><svg id="scatter-svg" viewBox="0 0 500 300" role="img" aria-label="Dispersión: probabilidad de churn (x) vs MRR (y) de las cuentas en riesgo"></svg></div>
+      <div class="legend" aria-hidden="true">
+        <span class="lg"><span style="width:10px;height:10px;border-radius:50%;background:var(--risk);display:inline-block"></span> crítica</span>
+        <span class="lg"><span style="width:10px;height:10px;border-radius:50%;background:var(--gold);display:inline-block"></span> alta</span>
+        <span class="lg"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span> media</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="hd"><h3>¿Cuántos agentes? — retornos decrecientes</h3><span class="tag">capacidad</span></div>
+      <p class="sub">MRR salvado acumulado según cuántas cuentas atiende el equipo. Optimiza la capacidad por valor, no por corazonada.</p>
+      <div class="chart-scroll"><svg id="capacity-svg" viewBox="0 0 500 300" role="img" aria-label="MRR salvado acumulado vs número de cuentas atendidas"></svg></div>
+    </div>
+  </div>
+
+  <div class="panel wide" style="margin-bottom:1.1rem">
+    <div class="hd"><h3>Supervivencia: con intervención vs sin</h3><span class="tag">uplift (escenario)</span></div>
+    <p class="sub">Retención proyectada de la cuenta media. Con intervención (efectividad 35%) el churn se frena.</p>
+    <div class="chart-scroll">
+      <svg viewBox="0 0 640 220" role="img" aria-label="Curvas de retención treated vs control; treated se mantiene más alta">
+        <g stroke="var(--grid)" stroke-width="1"><line x1="52" y1="30" x2="600" y2="30"/><line x1="52" y1="90" x2="600" y2="90"/><line x1="52" y1="150" x2="600" y2="150"/></g>
+        <line x1="52" y1="30" x2="52" y2="190" stroke="var(--ink-2)" stroke-width="1.2"/>
+        <line x1="52" y1="190" x2="600" y2="190" stroke="var(--ink-2)" stroke-width="1.2"/>
+        <g fill="var(--muted)" font-size="10" text-anchor="end"><text x="46" y="34">100%</text><text x="46" y="94">90%</text><text x="46" y="154">80%</text></g>
+        <g fill="var(--ink-2)" font-size="10" text-anchor="middle"><text x="52" y="205">0</text><text x="326" y="205">60</text><text x="600" y="205">120 días</text></g>
+        <!-- control 1.0..0.779 ; treated 1.0..0.852 ; y: 100%->30, 80%->150 (scale 6px/pp over 20pp=120px) ; map r: y=30+(1-r)*600 -->
+        <polyline fill="none" stroke="var(--muted)" stroke-width="2.6" stroke-dasharray="7 5"
+          points="52,30 97.7,42.6 143.3,54.6 189,66 234.7,78 280.3,89.4 326,100.2 371.7,111 417.3,121.8 463,132.6 508.7,142.8 554.3,152.4 600,162.6"/>
+        <polyline fill="none" stroke="var(--good)" stroke-width="3"
+          points="52,30 97.7,37.8 143.3,45.6 189,53.4 234.7,61.2 280.3,69 326,76.2 371.7,83.4 417.3,90.6 463,97.8 508.7,105 554.3,112.2 600,118.8"/>
+        <text x="606" y="166" fill="var(--muted)" font-size="11" font-weight="700">control 78%</text>
+        <text x="606" y="122" fill="var(--good)" font-size="11" font-weight="700">treated 85%</text>
+      </svg>
+    </div>
+    <div class="note">Escenario <b>modelado</b> (no A/B causal): usa el p̂ del modelo y una efectividad de intervención. El <b>"69% treated vs 35% control"</b> del Control Report es exactamente este análisis — queda causal cuando se conecten datos reales de RESCUE/RETENTION.</div>
+  </div>
+
   <div class="grid">
 
     <!-- Ranking por MRR -->
@@ -320,4 +380,35 @@
     '</tr>';
   }).join("");
   document.getElementById("mrr-rows").innerHTML = rows;
+
+  // --- Risk × MRR scatter (cuentas en riesgo) ---
+  var SCAT = [[0.08,489,"media"],[0.081,489,"media"],[0.081,1019,"media"],[0.082,499,"media"],[0.082,1919,"media"],[0.083,52,"media"],[0.084,187,"media"],[0.085,939,"media"],[0.086,539,"media"],[0.087,50,"media"],[0.088,899,"media"],[0.088,499,"media"],[0.089,1919,"media"],[0.09,2119,"media"],[0.091,939,"media"],[0.092,489,"media"],[0.093,1919,"media"],[0.093,50,"media"],[0.093,45,"media"],[0.095,549,"media"],[0.097,1039,"media"],[0.097,1959,"media"],[0.097,939,"media"],[0.099,215,"media"],[0.1,1999,"media"],[0.102,2079,"media"],[0.105,49,"media"],[0.107,52,"media"],[0.109,45,"media"],[0.111,939,"media"],[0.112,207,"media"],[0.116,2079,"media"],[0.118,999,"media"],[0.12,919,"media"],[0.122,1919,"media"],[0.124,1019,"media"],[0.125,1019,"media"],[0.126,1799,"media"],[0.127,479,"media"],[0.132,1799,"media"],[0.134,509,"media"],[0.138,1099,"media"],[0.143,46,"media"],[0.146,1019,"media"],[0.147,44,"media"],[0.15,1919,"media"],[0.153,1799,"media"],[0.155,489,"media"],[0.161,489,"media"],[0.164,489,"media"],[0.17,1019,"media"],[0.176,919,"media"],[0.18,187,"media"],[0.183,489,"media"],[0.188,449,"media"],[0.194,2079,"media"],[0.197,2119,"media"],[0.2,1799,"media"],[0.206,459,"alta"],[0.211,1799,"alta"],[0.218,49,"alta"],[0.23,50,"alta"],[0.241,469,"alta"],[0.251,219,"alta"],[0.26,1999,"alta"],[0.27,1799,"alta"],[0.279,219,"alta"],[0.294,44,"alta"],[0.296,509,"alta"],[0.305,44,"alta"],[0.311,1099,"alta"],[0.315,1919,"alta"],[0.324,2079,"alta"],[0.333,46,"alta"],[0.338,459,"alta"],[0.341,2199,"alta"],[0.36,44,"alta"],[0.365,207,"alta"],[0.374,459,"alta"],[0.383,45,"alta"],[0.384,1039,"alta"],[0.392,51,"alta"],[0.403,539,"critica"],[0.41,1919,"critica"],[0.43,2079,"critica"],[0.438,52,"critica"],[0.445,1099,"critica"],[0.452,46,"critica"],[0.457,459,"critica"],[0.471,1039,"critica"],[0.489,52,"critica"],[0.502,939,"critica"],[0.506,1919,"critica"],[0.539,489,"critica"],[0.546,195,"critica"],[0.552,1999,"critica"],[0.564,46,"critica"],[0.572,219,"critica"],[0.583,191,"critica"],[0.608,549,"critica"],[0.608,509,"critica"],[0.61,1999,"critica"],[0.611,195,"critica"],[0.627,549,"critica"],[0.627,2079,"critica"],[0.639,2079,"critica"],[0.646,539,"critica"],[0.654,46,"critica"],[0.666,53,"critica"],[0.671,489,"critica"],[0.671,53,"critica"],[0.674,2159,"critica"],[0.681,1919,"critica"],[0.685,2159,"critica"],[0.69,1879,"critica"],[0.69,489,"critica"],[0.699,1999,"critica"],[0.727,219,"critica"],[0.778,2079,"critica"],[0.817,959,"critica"]];
+  var CAP = [[1,565.85],[11,5799.31],[21,10397.57],[31,14245.92],[41,17411.14],[51,20193.96],[61,22750.83],[71,25086.02],[81,27294.42],[91,29340.58],[101,31199.34],[111,32817.48],[121,34238.65],[131,35578.4],[141,36820.21],[150,37881.96]];
+  var COL = {critica:"var(--risk)", alta:"var(--gold)", media:"var(--accent)"};
+
+  (function scatter(){
+    var x0=58,x1=482,y0=262,y1=28, pMin=0.05,pMax=0.85, mMax=2300, g="";
+    function X(p){return (x0+(p-pMin)/(pMax-pMin)*(x1-x0));}
+    function Y(m){return (y0-(m/mMax)*(y0-y1));}
+    [0,500,1000,1500,2000].forEach(function(m){ g+='<line x1="'+x0+'" y1="'+Y(m)+'" x2="'+x1+'" y2="'+Y(m)+'" stroke="var(--grid)" stroke-width="1"/><text x="'+(x0-6)+'" y="'+(Y(m)+3)+'" fill="var(--muted)" font-size="10" text-anchor="end">$'+(m/1000).toFixed(1)+'k</text>'; });
+    g+='<line x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y0+'" stroke="var(--ink-2)" stroke-width="1.2"/>';
+    [0.1,0.3,0.5,0.7].forEach(function(p){ g+='<text x="'+X(p)+'" y="'+(y0+16)+'" fill="var(--muted)" font-size="10" text-anchor="middle">'+p+'</text>'; });
+    g+='<text x="'+((x0+x1)/2)+'" y="'+(y0+30)+'" fill="var(--muted)" font-size="10.5" text-anchor="middle">probabilidad de churn (p̂) →</text>';
+    SCAT.forEach(function(s){ g+='<circle cx="'+X(s[0]).toFixed(1)+'" cy="'+Y(s[1]).toFixed(1)+'" r="5" fill="'+COL[s[2]]+'" fill-opacity="0.7"><title>p̂ '+s[0]+' · $'+s[1]+' · '+s[2]+'</title></circle>'; });
+    document.getElementById("scatter-svg").innerHTML = g;
+  })();
+
+  (function capacity(){
+    var x0=58,x1=482,y0=262,y1=28, kMax=150, cMax=40000, g="";
+    function X(k){return (x0+(k/kMax)*(x1-x0));}
+    function Y(c){return (y0-(c/cMax)*(y0-y1));}
+    [0,10000,20000,30000,40000].forEach(function(c){ g+='<line x1="'+x0+'" y1="'+Y(c)+'" x2="'+x1+'" y2="'+Y(c)+'" stroke="var(--grid)" stroke-width="1"/><text x="'+(x0-6)+'" y="'+(Y(c)+3)+'" fill="var(--muted)" font-size="10" text-anchor="end">$'+(c/1000)+'k</text>'; });
+    g+='<line x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y0+'" stroke="var(--ink-2)" stroke-width="1.2"/>';
+    [0,50,100,150].forEach(function(k){ g+='<text x="'+X(k)+'" y="'+(y0+16)+'" fill="var(--muted)" font-size="10" text-anchor="middle">'+k+'</text>'; });
+    g+='<text x="'+((x0+x1)/2)+'" y="'+(y0+30)+'" fill="var(--muted)" font-size="10.5" text-anchor="middle">cuentas atendidas (capacidad) →</text>';
+    var pts = CAP.map(function(d){return X(d[0]).toFixed(1)+","+Y(d[1]).toFixed(1);}).join(" ");
+    g+='<polyline fill="none" stroke="var(--good)" stroke-width="3" points="'+pts+'"/>';
+    g+='<circle cx="'+X(51)+'" cy="'+Y(20194)+'" r="4.5" fill="var(--good)"/><text x="'+(X(51)+8)+'" y="'+(Y(20194)-6)+'" fill="var(--ink)" font-size="11" font-weight="700">top-50 ≈ $20k</text>';
+    document.getElementById("capacity-svg").innerHTML = g;
+  })();
 </script>
