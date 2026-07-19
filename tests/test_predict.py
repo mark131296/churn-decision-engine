@@ -35,3 +35,13 @@ def test_top_reasons_differ_for_different_accounts():
     r_dis = predict_mod.predict(disengaged)["top_reasons"]
     r_hty = predict_mod.predict(healthy)["top_reasons"]
     assert r_dis != r_hty  # per-account explanations, not a constant
+
+
+def test_decide_returns_decision_object():
+    from src import predict as p, config
+    feats = {f: 0 for f in config.MVP_FEATURES} | {"days_since_last_activity":60,"attainment_vs_best":0.1,"ticket_sentiment_avg":-0.9,"echo_causa_codigo":1,"mrr_usd":999.0}
+    out = p.decide(feats)
+    for k in ["risk_score","p_hat_calibrated","top_reasons","drivers","cause_action","expected_mrr_saved"]:
+        assert k in out
+    assert 0.0 <= out["p_hat_calibrated"] <= 1.0
+    assert out["expected_mrr_saved"] >= 0.0

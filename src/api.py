@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-from src.predict import predict
+from src.predict import predict, decide
 
 app = FastAPI(title="Churn Prediction API", version="1.0",
               description="Scores an account's 30-day churn risk for the agents team.")
@@ -25,6 +25,7 @@ class AccountFeatures(BaseModel):
     payment_failures_90d: float = 0
     echo_causa_codigo: int = 0
     lifecycle_phase: int = 0
+    mrr_usd: float = 199.0
 
 
 class PredictResponse(BaseModel):
@@ -40,3 +41,8 @@ def health():
 @app.post("/predict", response_model=PredictResponse)
 def predict_endpoint(features: AccountFeatures):
     return predict(features.model_dump())
+
+
+@app.post("/decide")
+def decide_endpoint(features: AccountFeatures):
+    return decide(features.model_dump())

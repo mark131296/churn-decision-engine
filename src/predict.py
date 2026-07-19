@@ -33,6 +33,41 @@ def predict(features: dict) -> dict:
     return {"risk_score": round(score, 4), "top_reasons": reasons}
 
 
+from src import explain, economics, calibration, features as _feat
+
+
+@lru_cache(maxsize=1)
+def _calibrated():
+    import pandas as pd
+    from src import config, train
+    from src.generate_data import generate_panel
+    wide = _feat.build_training_wide(generate_panel())
+    tr, _ = train.split_by_account(wide, seed=config.RANDOM_SEED)
+    return train.train_model(tr), calibration.fit_calibrated(tr)
+
+
+def decide(features: dict) -> dict:
+    from src import config
+    import pandas as pd
+    model, cal = _calibrated()
+    row = {f: features.get(f, 0) for f in config.MVP_FEATURES}
+    X = pd.DataFrame([row])
+    risk = float(model.predict_proba(X)[:, 1][0])
+    p_cal = float(cal.predict_proba(X)[:, 1][0])
+    drivers = explain.top_drivers(model, features)
+    action = explain.recommend_action(features)
+    mrr = float(features.get("mrr_usd", 199.0))
+    ev = float(economics.expected_mrr_saved([p_cal], [mrr])[0])
+    return {
+        "risk_score": round(risk, 4),
+        "p_hat_calibrated": round(p_cal, 4),
+        "top_reasons": [d["feature"] for d in drivers],
+        "drivers": drivers,
+        "cause_action": action,
+        "expected_mrr_saved": round(ev, 2),
+    }
+
+
 if __name__ == "__main__":
     demo = {"days_since_last_activity": 45, "credits_pct_of_baseline_7d": 0.05,
             "attainment_current": 0.2, "plan_price_usd": 199.0,

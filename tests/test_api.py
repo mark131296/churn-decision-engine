@@ -28,3 +28,10 @@ def test_predict_high_risk_greater_than_low():
         "attainment_current": 1.1, "attainment_vs_best": 1.0,
         "ticket_sentiment_avg": 0.8}).json()["risk_score"]
     assert high > low
+
+
+def test_decide_endpoint():
+    r = client.post("/decide", json={"days_since_last_activity":60,"attainment_vs_best":0.1,"ticket_sentiment_avg":-0.9,"echo_causa_codigo":1,"mrr_usd":999.0})
+    assert r.status_code == 200
+    b = r.json()
+    assert set(["risk_score","p_hat_calibrated","cause_action","expected_mrr_saved"]).issubset(b.keys())
