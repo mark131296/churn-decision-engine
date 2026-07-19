@@ -19,7 +19,7 @@ python -m src.generate_data      # crea data/raw_synthetic.parquet
 python -m src.features           # crea data/training_wide.parquet
 python -m src.train              # entrena y guarda models/churn_lgbm.pkl
 python -m src.predict            # demo de scoring de una cuenta
-python -m pytest -q              # 16 tests
+python -m pytest -q              # 22 tests
 ```
 
 El notebook de demo (EDA + métricas + feature importance + evaluación por segmento):
@@ -54,7 +54,8 @@ predict({
 
 ## Resultados (datos sintéticos)
 
-- **Precision@50 = 0.82** (base rate ≈ 5%) — de las 50 cuentas de mayor riesgo, ~41 churnan.
+- **Precision@50 = 0.78** (base rate ≈ 5%, solo señales conductuales) — de las 50 cuentas de mayor riesgo, ~39 churnan.
+- **Baseline:** la regla "ordenar por días sin actividad" da Precision@50 = 0.32; la mejor regla de 1 feature, 0.72. El ML aporta el lift a 0.78.
 - **PR-AUC ≈ 0.47**.
 - Churn rate por días sin actividad: 4.4% → 15% → 36% → 64%.
 
@@ -76,11 +77,12 @@ Docs interactivos (Swagger UI): `http://localhost:8000/docs`.
 curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
   -d '{"days_since_last_activity": 60, "attainment_current": 0.1, "attainment_vs_best": 0.1, "ticket_sentiment_avg": -0.9}'
-# → {"risk_score": 0.6524, "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", "credits_pct_of_baseline_7d"]}
+# → {"risk_score": 0.664, "top_reasons": ["attainment_vs_best", "ticket_sentiment_avg", "credits_pct_of_baseline_7d"]}
 ```
 
 ## Limitaciones conocidas (para fase 2 / producción)
 
+0. **`cancel_at_period_end` se excluye del modelo a propósito** — es confirmatoria (el cliente ya avisó que no renueva), no predictiva. Incluirla sube P@50 a 0.82 pero infla con una casi-etiqueta. El modelo usa solo señales conductuales.
 1. **`consecutive_zero_days` es redundante** con `days_since_last_activity` en el MVP
    (ambas derivan de `credits > 0`). En producción se derivan de fuentes distintas.
 2. **`risk_score` no está calibrado** (se usa `scale_pos_weight`). Válido para ranking;
